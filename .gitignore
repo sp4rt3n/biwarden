@@ -1,0 +1,9 @@
+# Secrets & environment files
+.env
+.env.*
+
+# Vaultwarden data (databases, keys, caches)
+data/
+
+# Logs
+logs/

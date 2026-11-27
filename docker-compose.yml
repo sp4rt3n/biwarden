@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vw_local
+    restart: unless-stopped
+    environment:
+      DOMAIN: "http://localhost:8080"
+      SIGNUPS_ALLOWED: "true"
+      ADMIN_TOKEN: "localtest123"
+      WEBSOCKET_ENABLED: "true"
+      LOG_LEVEL: "debug"
+    volumes:
+      - ./data/local:/data
+    ports:
+      - "8080:80"
+      - "3012:3012"

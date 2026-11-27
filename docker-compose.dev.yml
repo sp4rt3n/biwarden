@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vw_dev
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+      SIGNUPS_ALLOWED: ${SIGNUPS_ALLOWED}
+      SIGNUPS_VERIFY: ${SIGNUPS_VERIFY}
+      INVITATIONS_ALLOWED: ${INVITATIONS_ALLOWED}
+      INVITATION_ORG_NAME: ${INVITATION_ORG_NAME}
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+      WEBSOCKET_ENABLED: "true"
+      SMTP_HOST: mailhog
+      SMTP_PORT: "1025"
+      SMTP_SECURITY: "off"
+      SMTP_FROM: noreply@vault-dev.local
+      SMTP_FROM_NAME: "Vault DEV"
+      LOG_LEVEL: ${LOG_LEVEL}
+      SHOW_PASSWORD_HINT: "false"
+    volumes:
+      - ./data/dev:/data
+    networks:
+      - vault_dev_net
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: mailhog_dev
+    restart: unless-stopped
+    ports:
+      - "8025:8025"    # Web UI to view emails
+    networks:
+      - vault_dev_net
+
+  caddy:
+    image: caddy:latest
+    container_name: caddy_dev
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.dev:/etc/caddy/Caddyfile
+      - caddy_dev_data:/data
+      - caddy_dev_config:/config
+    networks:
+      - vault_dev_net
+
+volumes:
+  caddy_dev_data:
+  caddy_dev_config:
+
+networks:
+  vault_dev_net:
+    driver: bridge
