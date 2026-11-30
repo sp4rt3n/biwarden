@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vw_prod
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+      SIGNUPS_ALLOWED: "false"
+      INVITATIONS_ALLOWED: "true"
+      INVITATION_ORG_NAME: ${INVITATION_ORG_NAME}
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+      WEBSOCKET_ENABLED: "true"
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_SECURITY: ${SMTP_SECURITY}
+      SMTP_USERNAME: ${SMTP_USERNAME}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_FROM: ${SMTP_FROM}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME}
+      LOG_LEVEL: "warn"
+      SHOW_PASSWORD_HINT: "false"
+      SENDS_ALLOWED: "true"
+      EMERGENCY_ACCESS_ALLOWED: "true"
+    volumes:
+      - ./data/prod:/data
+    networks:
+      - vault_prod_net
+
+  caddy:
+    image: caddy:latest
+    container_name: caddy_prod
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.prod:/etc/caddy/Caddyfile
+      - caddy_prod_data:/data
+      - caddy_prod_config:/config
+    networks:
+      - vault_prod_net
+
+volumes:
+  caddy_prod_data:
+  caddy_prod_config:
+
+networks:
+  vault_prod_net:
+    driver: bridge

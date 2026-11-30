@@ -1,6 +1,7 @@
 # Secrets & environment files
 .env
 .env.*
+!.env.*.example
 
 # Vaultwarden data (databases, keys, caches)
 data/

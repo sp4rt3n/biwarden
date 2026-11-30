@@ -1,0 +1,26 @@
+{
+  email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+    reverse_proxy vaultwarden:80
+
+    reverse_proxy /notifications/hub vaultwarden:3012
+    reverse_proxy /notifications/hub/negotiate vaultwarden:80
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        X-XSS-Protection "1; mode=block"
+        Referrer-Policy "same-origin"
+        Permissions-Policy "geolocation=(), microphone=(), camera=()"
+    }
+
+    encode gzip
+
+    log {
+        output file /var/log/caddy/vaultwarden.log
+        level WARN
+    }
+}
