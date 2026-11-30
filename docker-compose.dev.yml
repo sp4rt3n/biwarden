@@ -20,6 +20,7 @@ services:
       SMTP_FROM_NAME: "Vault DEV"
       LOG_LEVEL: ${LOG_LEVEL}
       SHOW_PASSWORD_HINT: "false"
+      TZ: "Asia/Colombo"
     volumes:
       - ./data/dev:/data
     networks:
