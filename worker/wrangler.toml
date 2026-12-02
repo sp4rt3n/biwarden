@@ -5,4 +5,4 @@ workers_dev = true
 
 [[kv_namespaces]]
 binding = "TUNNEL_KV"
-id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+id = "8079590d84c640ecb44c6f2516de0d15"
