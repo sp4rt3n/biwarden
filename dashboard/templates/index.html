@@ -163,7 +163,9 @@
   // initial load
   loadInitial();
   loadStats();
-  setInterval(loadStats, 15000);
+  // auto-refresh stats every 10s and events every 10s (fallback if SSE misses)
+  setInterval(loadStats, 10000);
+  setInterval(loadInitial, 10000);
 </script>
 </body>
 </html>

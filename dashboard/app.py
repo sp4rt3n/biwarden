@@ -10,39 +10,59 @@ from datetime import datetime
 
 app = Flask(__name__)
 
-VW_URL        = os.getenv("VW_URL", "http://vw_quick:80")
-VW_CLIENT_ID  = os.getenv("VW_CLIENT_ID", "")
+VW_URL           = os.getenv("VW_URL", "http://vaultwarden:80")
+VW_CLIENT_ID     = os.getenv("VW_CLIENT_ID", "")
 VW_CLIENT_SECRET = os.getenv("VW_CLIENT_SECRET", "")
-VW_ORG_ID     = os.getenv("VW_ORG_ID", "")
-VW_CONTAINER  = os.getenv("VW_CONTAINER", "vw_quick")
-DB            = "/app/data/events.db"
+VW_ORG_ID        = os.getenv("VW_ORG_ID", "")
+VW_CONTAINER     = os.getenv("VW_CONTAINER", "vw_quick")
+DB               = "/app/data/events.db"
 
 EVENT_MAP = {
-    1000: ("Logged in",            "success"),
-    1001: ("Changed password",     "info"),
-    1002: ("Enabled 2FA",          "info"),
-    1004: ("Recovered 2FA",        "warning"),
-    1007: ("Failed login",         "danger"),
-    1008: ("Failed 2FA login",     "danger"),
-    1100: ("Created item",         "info"),
-    1101: ("Updated item",         "info"),
-    1102: ("Deleted item",         "danger"),
-    1104: ("Viewed item",          "info"),
-    1107: ("Copied password",      "warning"),
-    1108: ("Copied hidden field",  "warning"),
-    1109: ("Copied card number",   "warning"),
-    1110: ("Copied card name",     "warning"),
-    1300: ("Created collection",   "info"),
-    1301: ("Updated collection",   "info"),
-    1302: ("Deleted collection",   "danger"),
-    1500: ("Invited user",         "info"),
-    1501: ("Confirmed user",       "success"),
-    1502: ("Removed user",         "warning"),
+    1000: ("Logged in",           "success"),
+    1001: ("Changed password",    "info"),
+    1002: ("Enabled 2FA",         "info"),
+    1004: ("Recovered 2FA",       "warning"),
+    1007: ("Failed login",        "danger"),
+    1008: ("Failed 2FA login",    "danger"),
+    1100: ("Created item",        "info"),
+    1101: ("Updated item",        "info"),
+    1102: ("Deleted item",        "danger"),
+    1104: ("Viewed item",         "info"),
+    1107: ("Copied password",     "warning"),
+    1108: ("Copied hidden field", "warning"),
+    1109: ("Copied card number",  "warning"),
+    1110: ("Copied card name",    "warning"),
+    1300: ("Created collection",  "info"),
+    1500: ("Invited user",        "info"),
+    1501: ("Confirmed user",      "success"),
+    1502: ("Removed user",        "warning"),
 }
 
-LOG_RE = re.compile(
+# ── Log patterns for Vaultwarden 1.37.x ──────────────────────────────────────
+
+# Failed login: [2026-12-02 10:33:52.664][vaultwarden::api::identity][ERROR] Username or password is incorrect. Try again. IP: 1.2.3.4. Username: user@email.com.
+FAILED_RE = re.compile(
     r'\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})'
-    r'(?:\.\d+)?\]\[response\]\[INFO\] \((\w+)\) \S+ .* => (\d+)'
+    r'(?:\.\d+)?\]\[vaultwarden::api::identity\]\[ERROR\]'
+    r'.*incorrect.*IP:\s*([\d.a-fA-F:]+)\.\s*Username:\s*([^\s]+)'
+)
+
+# Successful login: [timestamp][response][INFO] (login) POST /identity/connect/token => 200 OK
+SUCCESS_RE = re.compile(
+    r'\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})'
+    r'(?:\.\d+)?\]\[response\]\[INFO\] \(login\) \S+ .* => 200'
+)
+
+# Sync (active session): [timestamp][response][INFO] (sync) GET /api/sync => 200 OK
+SYNC_RE = re.compile(
+    r'\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})'
+    r'(?:\.\d+)?\]\[response\]\[INFO\] \(sync\) .* => 200'
+)
+
+# Admin panel access
+ADMIN_RE = re.compile(
+    r'\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})'
+    r'(?:\.\d+)?\]\[response\]\[INFO\] \(admin\) .* => 200'
 )
 
 # ── DB ───────────────────────────────────────────────────────────────────────
@@ -52,26 +72,25 @@ def init_db():
     c = sqlite3.connect(DB)
     c.execute("""
         CREATE TABLE IF NOT EXISTS events (
-            id          INTEGER PRIMARY KEY AUTOINCREMENT,
-            timestamp   TEXT NOT NULL,
-            event_type  TEXT NOT NULL,
-            event_code  INTEGER DEFAULT 0,
-            user_name   TEXT,
-            user_email  TEXT,
-            ip_address  TEXT,
-            source      TEXT DEFAULT 'log',
-            badge       TEXT DEFAULT 'info'
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp  TEXT NOT NULL,
+            event_type TEXT NOT NULL,
+            event_code INTEGER DEFAULT 0,
+            user_name  TEXT DEFAULT '',
+            user_email TEXT DEFAULT '',
+            ip_address TEXT DEFAULT '',
+            source     TEXT DEFAULT 'log',
+            badge      TEXT DEFAULT 'info'
         )
     """)
     c.commit()
     c.close()
 
-def insert_event(ts, etype, code, badge, name="", email="", ip="", source="log"):
+def insert_event(ts, etype, code, badge, name='', email='', ip='', source='log'):
     c = sqlite3.connect(DB)
-    # deduplicate within 5 s window
     exists = c.execute(
-        "SELECT id FROM events WHERE timestamp=? AND event_code=? AND source=?",
-        (ts, code, source)
+        "SELECT id FROM events WHERE timestamp=? AND event_code=? AND user_email=? AND source=?",
+        (ts, code, email, source)
     ).fetchone()
     if not exists:
         c.execute(
@@ -80,30 +99,54 @@ def insert_event(ts, etype, code, badge, name="", email="", ip="", source="log")
             (ts, etype, code, name, email, ip, source, badge)
         )
         c.commit()
+        print(f"[EVENT] {ts} | {etype} | {email or '-'} | {ip or '-'}")
     c.close()
 
 # ── Docker log watcher ────────────────────────────────────────────────────────
 
-def watch_docker_logs():
-    try:
-        client = docker.from_env()
-        container = client.containers.get(VW_CONTAINER)
-        for raw in container.logs(stream=True, follow=True, tail=200):
-            line = raw.decode("utf-8", errors="ignore").strip()
-            m = LOG_RE.search(line)
-            if not m:
-                continue
-            ts, action, code = m.group(1), m.group(2), int(m.group(3))
-            if action == "login" and code == 200:
-                insert_event(ts, "Logged in", 1000, "success", source="log")
-            elif action == "login" and code == 401:
-                insert_event(ts, "Failed login", 1007, "danger", source="log")
-            elif action == "sync" and code == 200:
-                insert_event(ts, "Synced vault", 0, "info", source="log")
-    except Exception as e:
-        print(f"[log-watcher] {e}")
+def parse_line(line):
+    # Failed login (has username + IP in log)
+    m = FAILED_RE.search(line)
+    if m:
+        ts    = m.group(1)
+        ip    = m.group(2).strip()
+        email = m.group(3).strip().rstrip('.')
+        insert_event(ts, "Failed login", 1007, "danger", email=email, ip=ip)
+        return
 
-# ── Vaultwarden Events API poller ─────────────────────────────────────────────
+    # Successful login
+    m = SUCCESS_RE.search(line)
+    if m:
+        insert_event(m.group(1), "Logged in", 1000, "success")
+        return
+
+    # Vault sync (session active)
+    m = SYNC_RE.search(line)
+    if m:
+        insert_event(m.group(1), "Synced vault", 0, "info")
+        return
+
+    # Admin panel accessed
+    m = ADMIN_RE.search(line)
+    if m:
+        insert_event(m.group(1), "Admin panel accessed", 9000, "warning")
+
+def watch_docker_logs():
+    while True:
+        try:
+            client = docker.from_env()
+            container = client.containers.get(VW_CONTAINER)
+            print(f"[log-watcher] Connected to container: {VW_CONTAINER}")
+            for raw in container.logs(stream=True, follow=True, tail=500):
+                line = raw.decode("utf-8", errors="ignore").strip()
+                if line:
+                    parse_line(line)
+        except Exception as e:
+            print(f"[log-watcher] Error: {e} — retrying in 5s")
+            import time
+            time.sleep(5)
+
+# ── Vaultwarden Events API (org-level, needs credentials) ────────────────────
 
 def get_token():
     if not VW_CLIENT_ID or not VW_CLIENT_SECRET:
@@ -118,7 +161,7 @@ def get_token():
         if r.status_code == 200:
             return r.json().get("access_token")
     except Exception as e:
-        print(f"[token] {e}")
+        print(f"[api-auth] {e}")
     return None
 
 def get_users(token):
@@ -131,14 +174,14 @@ def get_users(token):
             return {u["Id"]: {"email": u["Email"], "name": u.get("Name") or u["Email"]}
                     for u in r.json().get("Data", [])}
     except Exception as e:
-        print(f"[users] {e}")
+        print(f"[api-users] {e}")
     return {}
 
 def poll_events():
     import time
     while True:
         time.sleep(30)
-        if not VW_ORG_ID:
+        if not VW_ORG_ID or not VW_CLIENT_ID:
             continue
         token = get_token()
         if not token:
@@ -161,9 +204,9 @@ def poll_events():
                              name=u.get("name", ""), email=u.get("email", ""),
                              ip=ev.get("IpAddress", ""), source="api")
         except Exception as e:
-            print(f"[poll] {e}")
+            print(f"[api-poll] {e}")
 
-# ── API routes ────────────────────────────────────────────────────────────────
+# ── Flask routes ──────────────────────────────────────────────────────────────
 
 @app.route("/")
 def index():
@@ -173,7 +216,7 @@ def index():
 def api_events():
     c = sqlite3.connect(DB)
     c.row_factory = sqlite3.Row
-    rows = c.execute("SELECT * FROM events ORDER BY id DESC LIMIT 200").fetchall()
+    rows = c.execute("SELECT * FROM events ORDER BY id DESC LIMIT 500").fetchall()
     c.close()
     return jsonify([dict(r) for r in rows])
 
@@ -186,7 +229,7 @@ def api_stats():
         "logins_today":  q("SELECT COUNT(*) FROM events WHERE event_code=1000 AND timestamp LIKE ?", f"{today}%"),
         "failed_today":  q("SELECT COUNT(*) FROM events WHERE event_code=1007 AND timestamp LIKE ?", f"{today}%"),
         "copies_today":  q("SELECT COUNT(*) FROM events WHERE event_code IN (1107,1108,1109) AND timestamp LIKE ?", f"{today}%"),
-        "total_events":  q("SELECT COUNT(*) FROM events WHERE timestamp LIKE ?", f"{today}%"),
+        "total_today":   q("SELECT COUNT(*) FROM events WHERE timestamp LIKE ?", f"{today}%"),
         "total_all":     q("SELECT COUNT(*) FROM events"),
     }
     c.close()
@@ -205,7 +248,11 @@ def stream():
             c.close()
             for row in rows:
                 last_id = row[0]
-                yield f"data: {json.dumps(dict(zip(['id','timestamp','event_type','event_code','user_name','user_email','ip_address','source','badge'], row)))}\n\n"
+                d = dict(zip(
+                    ['id','timestamp','event_type','event_code',
+                     'user_name','user_email','ip_address','source','badge'], row
+                ))
+                yield f"data: {json.dumps(d)}\n\n"
             time.sleep(2)
     return Response(gen(), mimetype="text/event-stream",
                     headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
@@ -214,4 +261,5 @@ if __name__ == "__main__":
     init_db()
     threading.Thread(target=watch_docker_logs, daemon=True).start()
     threading.Thread(target=poll_events, daemon=True).start()
+    print("[dashboard] Starting on http://0.0.0.0:5000")
     app.run(host="0.0.0.0", port=5000, threaded=True)

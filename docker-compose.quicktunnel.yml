@@ -12,7 +12,7 @@ services:
       INVITATION_ORG_NAME: ${INVITATION_ORG_NAME:-Lotus IT}
       ADMIN_TOKEN: ${ADMIN_TOKEN:-changeme}
       WEBSOCKET_ENABLED: "true"
-      LOG_LEVEL: "warn"
+      LOG_LEVEL: "info"
       SHOW_PASSWORD_HINT: "false"
       TZ: "Asia/Colombo"
     volumes:
