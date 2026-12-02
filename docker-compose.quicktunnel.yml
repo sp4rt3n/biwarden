@@ -16,7 +16,7 @@ services:
       SHOW_PASSWORD_HINT: "false"
       TZ: "Asia/Colombo"
     volumes:
-      - ./data/quick:/data
+      - ./data/dev:/data
     networks:
       - vault_quick_net
 
