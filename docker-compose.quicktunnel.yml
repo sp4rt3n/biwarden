@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vw_quick
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:-http://localhost}
+      SIGNUPS_ALLOWED: "false"
+      INVITATIONS_ALLOWED: "true"
+      INVITATION_ORG_NAME: ${INVITATION_ORG_NAME:-Lotus IT}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-changeme}
+      WEBSOCKET_ENABLED: "true"
+      LOG_LEVEL: "warn"
+      SHOW_PASSWORD_HINT: "false"
+      TZ: "Asia/Colombo"
+    volumes:
+      - ./data/quick:/data
+    networks:
+      - vault_quick_net
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared_quick
+    restart: on-failure
+    command: tunnel --no-autoupdate --url http://vaultwarden:80
+    networks:
+      - vault_quick_net
+    depends_on:
+      - vaultwarden
+
+networks:
+  vault_quick_net:
+    driver: bridge
