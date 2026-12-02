@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultwarden Monitor</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#0f1117;color:#e2e8f0;font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh}
+  header{background:#1a1d2e;border-bottom:1px solid #2d3748;padding:16px 28px;display:flex;align-items:center;gap:14px}
+  header svg{color:#7c3aed}
+  header h1{font-size:20px;font-weight:700;color:#fff}
+  header span{font-size:13px;color:#64748b;margin-left:auto}
+  .dot{width:9px;height:9px;border-radius:50%;background:#22c55e;animation:pulse 2s infinite;margin-left:auto}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .container{max-width:1400px;margin:0 auto;padding:24px 28px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
+  .card{background:#1a1d2e;border:1px solid #2d3748;border-radius:12px;padding:20px 24px}
+  .card .label{font-size:12px;color:#64748b;text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px}
+  .card .value{font-size:34px;font-weight:700}
+  .card.success .value{color:#22c55e}
+  .card.danger  .value{color:#ef4444}
+  .card.warning .value{color:#f59e0b}
+  .card.info    .value{color:#3b82f6}
+  .section{background:#1a1d2e;border:1px solid #2d3748;border-radius:12px;overflow:hidden}
+  .section-header{padding:16px 20px;border-bottom:1px solid #2d3748;display:flex;align-items:center;justify-content:space-between}
+  .section-header h2{font-size:15px;font-weight:600}
+  .section-header .count{background:#2d3748;color:#94a3b8;font-size:12px;padding:3px 10px;border-radius:20px}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;padding:11px 16px;font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:.6px;border-bottom:1px solid #2d3748;white-space:nowrap}
+  td{padding:12px 16px;font-size:13px;border-bottom:1px solid #1e2435;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#1e2435}
+  .badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600}
+  .badge.success{background:#14532d;color:#4ade80}
+  .badge.danger {background:#450a0a;color:#f87171}
+  .badge.warning{background:#451a03;color:#fbbf24}
+  .badge.info   {background:#1e3a5f;color:#60a5fa}
+  .source-api{color:#7c3aed;font-size:11px}
+  .source-log{color:#64748b;font-size:11px}
+  .new-row{animation:flash .6s ease}
+  @keyframes flash{0%{background:#1e3a5f}100%{background:transparent}}
+  .empty{text-align:center;padding:48px;color:#4a5568;font-size:14px}
+  @media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <svg width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
+  </svg>
+  <h1>Vaultwarden Monitor</h1>
+  <span id="last-updated">—</span>
+  <div class="dot"></div>
+</header>
+
+<div class="container">
+  <div class="stats">
+    <div class="card success">
+      <div class="label">Logins Today</div>
+      <div class="value" id="stat-logins">—</div>
+    </div>
+    <div class="card danger">
+      <div class="label">Failed Logins</div>
+      <div class="value" id="stat-failed">—</div>
+    </div>
+    <div class="card warning">
+      <div class="label">Credential Copies</div>
+      <div class="value" id="stat-copies">—</div>
+    </div>
+    <div class="card info">
+      <div class="label">Total Events Today</div>
+      <div class="value" id="stat-total">—</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-header">
+      <h2>Live Activity Feed</h2>
+      <span class="count" id="event-count">0 events</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Event</th>
+          <th>User</th>
+          <th>Email</th>
+          <th>IP Address</th>
+          <th>Source</th>
+        </tr>
+      </thead>
+      <tbody id="event-body">
+        <tr><td colspan="6" class="empty">Waiting for events...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  let eventCount = 0;
+  const tbody = document.getElementById('event-body');
+
+  function loadStats() {
+    fetch('/api/stats').then(r => r.json()).then(d => {
+      document.getElementById('stat-logins').textContent = d.logins_today;
+      document.getElementById('stat-failed').textContent  = d.failed_today;
+      document.getElementById('stat-copies').textContent  = d.copies_today;
+      document.getElementById('stat-total').textContent   = d.total_events;
+      document.getElementById('last-updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+    });
+  }
+
+  function loadInitial() {
+    fetch('/api/events').then(r => r.json()).then(events => {
+      tbody.innerHTML = '';
+      events.reverse().forEach(addRow);
+    });
+  }
+
+  function addRow(ev, prepend = false) {
+    const empty = tbody.querySelector('.empty');
+    if (empty) tbody.innerHTML = '';
+
+    const tr = document.createElement('tr');
+    if (prepend) tr.classList.add('new-row');
+
+    const user  = ev.user_name  || '—';
+    const email = ev.user_email || '—';
+    const ip    = ev.ip_address || '—';
+    const src   = ev.source === 'api'
+      ? '<span class="source-api">● API</span>'
+      : '<span class="source-log">● Log</span>';
+
+    tr.innerHTML = `
+      <td>${ev.timestamp}</td>
+      <td><span class="badge ${ev.badge}">${ev.event_type}</span></td>
+      <td>${user}</td>
+      <td>${email}</td>
+      <td>${ip}</td>
+      <td>${src}</td>`;
+
+    if (prepend) {
+      tbody.insertBefore(tr, tbody.firstChild);
+      // keep max 200 rows
+      while (tbody.children.length > 200) tbody.removeChild(tbody.lastChild);
+    } else {
+      tbody.appendChild(tr);
+    }
+
+    eventCount++;
+    document.getElementById('event-count').textContent = eventCount + ' events';
+  }
+
+  // SSE for real-time new events
+  const es = new EventSource('/stream');
+  es.onmessage = e => {
+    const ev = JSON.parse(e.data);
+    addRow(ev, true);
+    loadStats();
+  };
+
+  // initial load
+  loadInitial();
+  loadStats();
+  setInterval(loadStats, 15000);
+</script>
+</body>
+</html>

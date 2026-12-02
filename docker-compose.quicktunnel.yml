@@ -30,6 +30,26 @@ services:
     depends_on:
       - vaultwarden
 
+  dashboard:
+    build: ./dashboard
+    container_name: vw_dashboard
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      VW_URL: "http://vaultwarden:80"
+      VW_CONTAINER: "vw_quick"
+      VW_CLIENT_ID: ${VW_CLIENT_ID:-}
+      VW_CLIENT_SECRET: ${VW_CLIENT_SECRET:-}
+      VW_ORG_ID: ${VW_ORG_ID:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data/dashboard:/app/data
+    networks:
+      - vault_quick_net
+    depends_on:
+      - vaultwarden
+
 networks:
   vault_quick_net:
     driver: bridge
