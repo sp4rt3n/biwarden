@@ -57,5 +57,19 @@ else
     exit 1
 fi
 
+# --- Mail tunnel ---
+MAIL_URL=$(wait_for_url "cloudflared_mail")
+if [ -z "$MAIL_URL" ]; then
+    echo "[kv-sync] ERROR: timed out waiting for mail tunnel — retrying"
+    exit 1
+fi
+echo "[kv-sync] Mail tunnel: $MAIL_URL"
+if push_kv "MAIL_URL" "$MAIL_URL"; then
+    echo "[kv-sync] MAIL_URL pushed to KV"
+else
+    echo "[kv-sync] MAIL_URL KV push failed — retrying"
+    exit 1
+fi
+
 echo "[kv-sync] All KV entries updated — permanent URLs are live"
 exit 0

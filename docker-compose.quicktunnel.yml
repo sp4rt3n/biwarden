@@ -17,6 +17,11 @@ services:
       TZ: "Asia/Colombo"
       ORG_EVENTS_ENABLED: "true"
       ROCKET_PORT: "8080"
+      SMTP_HOST: "mailhog"
+      SMTP_PORT: "1025"
+      SMTP_SECURITY: "off"
+      SMTP_FROM: ${SMTP_FROM:-vaultwarden@biwarden.local}
+      SMTP_FROM_NAME: ${INVITATION_ORG_NAME:-Lotus IT}
     volumes:
       - ./data/dev:/data
     networks:
@@ -44,6 +49,13 @@ services:
     depends_on:
       - nginx
 
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: vw_mailhog
+    restart: unless-stopped
+    networks:
+      - vault_quick_net
+
   cloudflared-monitor:
     image: cloudflare/cloudflared:latest
     container_name: cloudflared_monitor
@@ -53,6 +65,16 @@ services:
       - vault_quick_net
     depends_on:
       - dashboard
+
+  cloudflared-mail:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared_mail
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://mailhog:8025
+    networks:
+      - vault_quick_net
+    depends_on:
+      - mailhog
 
   kv-sync:
     build: ./kv-sync
@@ -69,6 +91,7 @@ services:
     depends_on:
       - cloudflared
       - cloudflared-monitor
+      - cloudflared-mail
 
   dashboard:
     build: ./dashboard
