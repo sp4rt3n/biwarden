@@ -6,7 +6,9 @@ if [ ! -f .env.quick ]; then
   exit 1
 fi
 
-export $(grep -v '^#' .env.quick | xargs)
+# Read only the display vars safely — avoids $argon2id breaking xargs
+CF_WORKER_NAME=$(grep '^CF_WORKER_NAME=' .env.quick | cut -d= -f2- | tr -d '[:space:]')
+CF_SUBDOMAIN=$(grep '^CF_SUBDOMAIN='   .env.quick | cut -d= -f2- | tr -d '[:space:]')
 
 echo "======================================"
 echo "  Starting Vaultwarden + Dashboard..."
