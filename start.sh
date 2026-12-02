@@ -17,7 +17,7 @@ docker compose -f docker-compose.quicktunnel.yml --env-file .env.quick up -d --b
 echo ""
 echo "======================================"
 echo "  Vault (permanent)  : https://${CF_WORKER_NAME}.${CF_SUBDOMAIN}.workers.dev"
-echo "  Monitor (remote)   : https://lotus-monitor.${CF_SUBDOMAIN}.workers.dev/monitor/"
+echo "  Monitor (remote)   : https://${CF_WORKER_NAME}.${CF_SUBDOMAIN}.workers.dev/monitor/"
 echo "  Monitor (local)    : http://localhost:5000/monitor/"
 echo ""
 echo "  KV update runs automatically via kv-sync container."
