@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Vaultwarden Security Report — {{ report_date }}</title>
+<style>
+@page {
+  size: A4 landscape;
+  margin: 14mm 16mm 16mm 16mm;
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    font-size: 8px; color: #888; font-family: 'Helvetica Neue', Arial, sans-serif;
+  }
+  @bottom-left {
+    content: "CONFIDENTIAL — Vaultwarden Security Report";
+    font-size: 8px; color: #666; font-family: 'Helvetica Neue', Arial, sans-serif;
+  }
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: #1a1a2a;
+  color: #f0ede8;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* ─── HEADER ─── */
+.report-header {
+  background: #111120;
+  border-bottom: 3px solid #e8c432;
+  padding: 14px 20px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.report-header .title-block {}
+.report-header .brand {
+  font-size: 22px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase;
+}
+.report-header .brand span { color: #e8c432; }
+.report-header .subtitle {
+  font-size: 11px; color: #aaa; margin-top: 2px; letter-spacing: 0.5px;
+}
+.report-header .meta {
+  text-align: right; font-size: 10px; color: #888;
+}
+.report-header .meta strong { color: #e8c432; font-size: 12px; display: block; }
+
+/* ─── SECTION TITLE ─── */
+.section-label {
+  font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px;
+  color: #e8c432; border-bottom: 1px solid #333; padding-bottom: 4px; margin-bottom: 10px;
+}
+
+/* ─── STAT CARDS ROW ─── */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.stat-box {
+  background: #22223a;
+  border: 1px solid #333;
+  border-left: 3px solid #e8c432;
+  border-radius: 4px;
+  padding: 10px 10px 8px;
+}
+.stat-box.red  { border-left-color: #ef4444; }
+.stat-box.green{ border-left-color: #22c55e; }
+.stat-box.blue { border-left-color: #38bdf8; }
+.stat-box.oran { border-left-color: #f97316; }
+.stat-box.purp { border-left-color: #a78bfa; }
+.stat-box.yell { border-left-color: #e8c432; }
+.stat-box .num {
+  font-size: 26px; font-weight: 900; line-height: 1; letter-spacing: -1px;
+}
+.stat-box.yell .num { color: #e8c432; }
+.stat-box.green .num { color: #22c55e; }
+.stat-box.red  .num { color: #ef4444; }
+.stat-box.blue .num { color: #38bdf8; }
+.stat-box.oran .num { color: #f97316; }
+.stat-box.purp .num { color: #a78bfa; }
+.stat-box .lbl {
+  font-size: 8px; text-transform: uppercase; letter-spacing: 0.8px; color: #888;
+  margin-top: 4px;
+}
+.stat-box .sub {
+  font-size: 8px; color: #555; margin-top: 2px;
+}
+
+/* ─── 3-COLUMN MIDDLE GRID ─── */
+.mid-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.panel {
+  background: #22223a;
+  border: 1px solid #2e2e4a;
+  border-radius: 4px;
+  padding: 10px 12px;
+}
+
+/* ─── BAR CHART ─── */
+.bar-chart { }
+.bar-row {
+  display: flex; align-items: center; margin-bottom: 5px; gap: 6px;
+}
+.bar-label {
+  width: 110px; font-size: 9px; color: #bbb; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; flex-shrink: 0;
+}
+.bar-track {
+  flex: 1; background: #1a1a2e; border-radius: 2px; height: 10px; overflow: hidden;
+}
+.bar-fill {
+  height: 100%; border-radius: 2px; background: #e8c432;
+  transition: width 0s;
+}
+.bar-fill.red  { background: #ef4444; }
+.bar-fill.grn  { background: #22c55e; }
+.bar-fill.blu  { background: #38bdf8; }
+.bar-fill.orn  { background: #f97316; }
+.bar-val {
+  width: 24px; font-size: 9px; color: #e8c432; text-align: right; flex-shrink: 0;
+}
+.bar-val.red  { color: #ef4444; }
+.bar-val.grn  { color: #22c55e; }
+
+/* ─── IP TABLE ─── */
+.ip-table { width:100%; border-collapse:collapse; }
+.ip-table th { font-size:8px; color:#666; text-transform:uppercase; letter-spacing:.8px;
+               padding:3px 6px; border-bottom:1px solid #333; text-align:left; }
+.ip-table td { font-size:9px; padding:4px 6px; border-bottom:1px solid #252540;
+               font-family: 'Courier New', monospace; }
+.ip-table tr:last-child td { border-bottom:none; }
+.ip-table .cnt { color:#e8c432; font-weight:700; }
+.ip-table .fail { color:#ef4444; }
+
+/* ─── SUSPICIOUS EVENTS ─── */
+.suspicious-list { }
+.susp-item {
+  background: rgba(239,68,68,.08);
+  border: 1px solid rgba(239,68,68,.2);
+  border-left: 3px solid #ef4444;
+  border-radius: 3px;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+}
+.susp-item .susp-title { font-size:9px; font-weight:700; color:#f87171; }
+.susp-item .susp-desc  { font-size:8px; color:#aaa; margin-top:2px; }
+.susp-none { font-size:9px; color:#22c55e; padding:8px; text-align:center;
+             border:1px solid rgba(34,197,94,.2); border-radius:3px;
+             background:rgba(34,197,94,.06); }
+
+/* ─── EVENT LOG TABLE ─── */
+.log-section { margin-top: 14px; }
+.log-wrap { }
+.log-table {
+  width: 100%; border-collapse: collapse;
+  page-break-inside: auto;
+}
+.log-table thead { display: table-header-group; }
+.log-table tr { page-break-inside: avoid; }
+.log-table th {
+  background: #111120;
+  font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;
+  color: #e8c432; padding: 7px 8px; text-align: left;
+  border-bottom: 2px solid #e8c432;
+  white-space: nowrap;
+}
+.log-table td {
+  font-size: 9px; padding: 5px 8px;
+  border-bottom: 1px solid #252540; color: #ccc;
+  vertical-align: middle;
+}
+.log-table tbody tr:nth-child(even) td { background: rgba(255,255,255,.02); }
+.log-table tbody tr:last-child td { border-bottom: none; }
+
+.badge {
+  display: inline-block; padding: 2px 7px; border-radius: 10px;
+  font-size: 8px; font-weight: 700; white-space: nowrap;
+}
+.badge.success { background:rgba(34,197,94,.15);  color:#4ade80; }
+.badge.danger  { background:rgba(239,68,68,.15);  color:#f87171; }
+.badge.warning { background:rgba(245,158,11,.15); color:#fbbf24; }
+.badge.info    { background:rgba(56,189,248,.15); color:#7dd3fc; }
+
+.ip-mono { font-family:'Courier New',monospace; font-size:8.5px; color:#94a3b8; }
+.dim     { color: #666; }
+
+/* ─── FOOTER ─── */
+.report-footer {
+  margin-top: 14px; padding-top: 8px;
+  border-top: 1px solid #333;
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 8px; color: #555;
+}
+.report-footer .seal {
+  display: flex; align-items: center; gap: 6px; color: #e8c432; font-weight: 700;
+  font-size: 8px;
+}
+</style>
+</head>
+<body>
+
+<!-- ─── HEADER ─── -->
+<div class="report-header">
+  <div class="title-block">
+    <div class="brand">VAULTWARDEN <span>SECURITY</span> REPORT</div>
+    <div class="subtitle">Executive Activity &amp; Security Summary — All Activity Log</div>
+  </div>
+  <div class="meta">
+    <strong>{{ report_date }}</strong>
+    Generated: {{ generated_at }}<br>
+    Period: All recorded events<br>
+    Prepared by: Vaultwarden Monitor
+  </div>
+</div>
+
+<!-- ─── EXECUTIVE SUMMARY STATS ─── -->
+<div class="section-label">Executive Summary</div>
+<div class="stats-row">
+  <div class="stat-box yell">
+    <div class="num">{{ stats.total_all }}</div>
+    <div class="lbl">Total Events</div>
+    <div class="sub">All time</div>
+  </div>
+  <div class="stat-box green">
+    <div class="num">{{ stats.logins_today }}</div>
+    <div class="lbl">Logins Today</div>
+    <div class="sub">Successful auth</div>
+  </div>
+  <div class="stat-box red">
+    <div class="num">{{ stats.failed_today }}</div>
+    <div class="lbl">Failed Logins</div>
+    <div class="sub">Today</div>
+  </div>
+  <div class="stat-box oran">
+    <div class="num">{{ stats.copies_today }}</div>
+    <div class="lbl">Credential Copies</div>
+    <div class="sub">Today</div>
+  </div>
+  <div class="stat-box blue">
+    <div class="num">{{ stats.total_today }}</div>
+    <div class="lbl">Events Today</div>
+    <div class="sub">All types</div>
+  </div>
+  <div class="stat-box purp">
+    <div class="num">{{ stats.unique_ips }}</div>
+    <div class="lbl">Unique IPs</div>
+    <div class="sub">All time</div>
+  </div>
+</div>
+
+<!-- ─── MIDDLE GRID: Type breakdown | IP table | Suspicious ─── -->
+<div class="mid-grid">
+
+  <!-- Event type breakdown bar chart -->
+  <div class="panel">
+    <div class="section-label" style="margin-bottom:8px">Event Type Breakdown</div>
+    <div class="bar-chart">
+      {% for et in event_breakdown %}
+      <div class="bar-row">
+        <div class="bar-label">{{ et.label }}</div>
+        <div class="bar-track">
+          <div class="bar-fill {{ et.color }}" style="width:{{ et.pct }}%"></div>
+        </div>
+        <div class="bar-val {{ et.color }}">{{ et.count }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Suspicious activity -->
+  <div class="panel">
+    <div class="section-label" style="margin-bottom:8px">Security Analysis &amp; Suspicious Activity</div>
+    {% if suspicious %}
+    <div class="suspicious-list">
+      {% for s in suspicious %}
+      <div class="susp-item">
+        <div class="susp-title">⚠ {{ s.title }}</div>
+        <div class="susp-desc">{{ s.description }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="susp-none">✓ No suspicious activity detected. All events appear normal.</div>
+    {% endif %}
+  </div>
+
+  <!-- Top IPs -->
+  <div class="panel">
+    <div class="section-label" style="margin-bottom:8px">Top IP Addresses</div>
+    <table class="ip-table">
+      <thead>
+        <tr><th>IP Address</th><th>Events</th><th>Failures</th></tr>
+      </thead>
+      <tbody>
+        {% for ip in top_ips %}
+        <tr>
+          <td>{{ ip.addr }}</td>
+          <td class="cnt">{{ ip.total }}</td>
+          <td class="{% if ip.fails > 0 %}fail{% else %}dim{% endif %}">
+            {{ ip.fails if ip.fails > 0 else '—' }}
+          </td>
+        </tr>
+        {% endfor %}
+        {% if not top_ips %}
+        <tr><td colspan="3" style="color:#555;text-align:center">No data</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<!-- ─── FULL EVENT LOG ─── -->
+<div class="log-section">
+  <div class="section-label">Complete Activity Log ({{ events|length }} events)</div>
+  <div class="log-wrap">
+    <table class="log-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Timestamp</th>
+          <th>Event</th>
+          <th>User</th>
+          <th>Email</th>
+          <th>IP Address</th>
+          <th>Site</th>
+          <th>Source</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ev in events %}
+        <tr>
+          <td class="dim">{{ loop.index }}</td>
+          <td class="dim" style="white-space:nowrap">{{ ev[1] }}</td>
+          <td><span class="badge {{ ev[4] }}">{{ ev[3] }}</span></td>
+          <td>{{ ev[5] or '—' }}</td>
+          <td class="dim">{{ ev[6] or '—' }}</td>
+          <td><span class="ip-mono">{{ ev[7] or '—' }}</span></td>
+          <td class="dim">{{ ev[8] or '—' }}</td>
+          <td class="dim">{{ ev[9] or '—' }}</td>
+        </tr>
+        {% endfor %}
+        {% if not events %}
+        <tr>
+          <td colspan="8" style="text-align:center;color:#555;padding:20px">No events recorded.</td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ─── FOOTER ─── -->
+<div class="report-footer">
+  <div class="seal">🔒 Vaultwarden Monitor — Confidential Security Report</div>
+  <div>Generated {{ generated_at }} &nbsp;|&nbsp; Data source: Vaultwarden audit log &amp; API events</div>
+</div>
+
+</body>
+</html>

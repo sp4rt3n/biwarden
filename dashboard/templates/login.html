@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vaultwarden Monitor — Sign In</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+
+body{
+  background:#100e0a;
+  color:#f1f0ee;
+  font-family:'SF Pro Display','Segoe UI',system-ui,sans-serif;
+  min-height:100vh;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+}
+
+body::before{
+  content:'';
+  position:fixed;top:0;left:0;right:0;bottom:0;
+  background:
+    radial-gradient(ellipse 70% 60% at 20% 20%, rgba(249,115,22,.14) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 70% at 80% 85%, rgba(120,53,15,.20) 0%, transparent 65%),
+    radial-gradient(ellipse 50% 50% at 55% 40%, rgba(20,14,6,.9) 0%, transparent 60%);
+  pointer-events:none;
+  z-index:0;
+}
+
+/* Floating orbs */
+.orb{
+  position:fixed;border-radius:50%;filter:blur(80px);pointer-events:none;z-index:0;
+  animation:drift 12s ease-in-out infinite;
+}
+.orb-1{width:400px;height:400px;background:rgba(249,115,22,.08);top:-100px;left:-100px}
+.orb-2{width:350px;height:350px;background:rgba(194,65,12,.10);bottom:-80px;right:-80px;animation-delay:-6s}
+@keyframes drift{
+  0%,100%{transform:translate(0,0) scale(1)}
+  33%{transform:translate(20px,-15px) scale(1.03)}
+  66%{transform:translate(-10px,20px) scale(.97)}
+}
+
+.card{
+  position:relative;z-index:1;
+  width:420px;
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.10);
+  border-radius:28px;
+  padding:48px 44px 44px;
+  backdrop-filter:blur(28px);
+  box-shadow:0 32px 80px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08);
+}
+
+.logo{
+  display:flex;align-items:center;justify-content:center;
+  margin-bottom:36px;
+}
+.logo-icon{
+  width:56px;height:56px;border-radius:18px;
+  background:linear-gradient(135deg,#f97316,#c2410c);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 32px rgba(249,115,22,.4), 0 0 60px rgba(249,115,22,.15);
+}
+.logo-icon svg{color:#fff}
+
+.card h1{
+  font-size:22px;font-weight:700;text-align:center;
+  margin-bottom:6px;letter-spacing:-.3px;
+}
+.card p{
+  font-size:13px;color:#9d9b96;text-align:center;margin-bottom:36px;
+}
+
+.flash{
+  background:rgba(239,68,68,.12);
+  border:1px solid rgba(239,68,68,.22);
+  border-radius:12px;padding:11px 16px;
+  font-size:13px;color:#fca5a5;
+  margin-bottom:20px;text-align:center;
+}
+
+label{
+  display:block;font-size:11px;font-weight:600;
+  text-transform:uppercase;letter-spacing:.7px;
+  color:#9d9b96;margin-bottom:7px;
+}
+.input-wrap{position:relative;margin-bottom:18px}
+input[type=text],input[type=password]{
+  width:100%;
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.10);
+  border-radius:12px;
+  padding:13px 16px;
+  font-size:14px;color:#f1f0ee;
+  outline:none;
+  transition:border-color .2s,background .2s;
+  font-family:inherit;
+}
+input[type=text]:focus,input[type=password]:focus{
+  border-color:rgba(249,115,22,.5);
+  background:rgba(255,255,255,.08);
+  box-shadow:0 0 0 3px rgba(249,115,22,.12);
+}
+input::placeholder{color:#5a5855}
+
+.btn{
+  width:100%;margin-top:8px;
+  background:linear-gradient(135deg,#f97316,#c2410c);
+  border:none;border-radius:12px;
+  padding:14px;
+  font-size:15px;font-weight:700;color:#fff;
+  cursor:pointer;
+  transition:opacity .2s,transform .15s,box-shadow .2s;
+  box-shadow:0 4px 20px rgba(249,115,22,.3);
+  letter-spacing:.2px;
+  font-family:inherit;
+}
+.btn:hover{opacity:.92;transform:translateY(-1px);box-shadow:0 8px 28px rgba(249,115,22,.4)}
+.btn:active{transform:translateY(0);opacity:1}
+
+.footer{
+  margin-top:28px;
+  padding-top:20px;
+  border-top:1px solid rgba(255,255,255,.07);
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.secure-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:11px;color:#5a5855;
+}
+.secure-badge svg{opacity:.5}
+</style>
+</head>
+<body>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+
+<div class="card">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6
+             11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623
+             5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152
+             c-3.196 0-6.1-1.248-8.25-3.285z"/>
+      </svg>
+    </div>
+  </div>
+
+  <h1>Vault Monitor</h1>
+  <p>Sign in to access your security dashboard</p>
+
+  {% with msgs = get_flashed_messages() %}
+  {% if msgs %}
+  <div class="flash">{{ msgs[0] }}</div>
+  {% endif %}
+  {% endwith %}
+
+  <form method="POST" action="{{ url_for('login') }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+
+    <label for="username">Username</label>
+    <div class="input-wrap">
+      <input type="text" id="username" name="username" placeholder="Enter username"
+             autocomplete="username" autofocus required>
+    </div>
+
+    <label for="password">Password</label>
+    <div class="input-wrap">
+      <input type="password" id="password" name="password" placeholder="Enter password"
+             autocomplete="current-password" required>
+    </div>
+
+    <button type="submit" class="btn">Sign In</button>
+  </form>
+
+  <div class="footer">
+    <span class="secure-badge">
+      <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25
+             0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0
+             00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/>
+      </svg>
+      bcrypt · rate-limited · CSRF protected
+    </span>
+  </div>
+</div>
+</body>
+</html>

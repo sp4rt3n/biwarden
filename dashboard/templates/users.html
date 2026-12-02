@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>User Management — Vaultwarden Monitor</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+
+:root{
+  --orange:#f97316;
+  --glass:rgba(255,255,255,.06);
+  --glass-border:rgba(255,255,255,.10);
+  --text:#f1f0ee;
+  --muted:#9d9b96;
+  --dim:#5a5855;
+  --radius:20px;
+  --radius-sm:12px;
+}
+
+body{
+  background:#100e0a;
+  color:var(--text);
+  font-family:'SF Pro Display','Segoe UI',system-ui,sans-serif;
+  min-height:100vh;
+}
+body::before{
+  content:'';position:fixed;top:0;left:0;right:0;bottom:0;
+  background:
+    radial-gradient(ellipse 60% 50% at 20% 10%, rgba(249,115,22,.10) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 60% at 80% 80%, rgba(120,53,15,.15) 0%, transparent 70%);
+  pointer-events:none;z-index:0;
+}
+
+/* ─── LAYOUT ─── */
+.layout{display:flex;min-height:100vh;position:relative;z-index:1}
+
+.sidebar{
+  width:72px;display:flex;flex-direction:column;align-items:center;
+  padding:28px 0;gap:8px;
+  background:rgba(255,255,255,.03);
+  border-right:1px solid var(--glass-border);
+  position:sticky;top:0;height:100vh;
+  backdrop-filter:blur(20px);
+}
+.sb-logo{
+  width:44px;height:44px;border-radius:14px;
+  background:linear-gradient(135deg,#f97316,#c2410c);
+  display:flex;align-items:center;justify-content:center;
+  margin-bottom:20px;box-shadow:0 0 24px rgba(249,115,22,.4);
+}
+.sb-logo svg{color:#fff}
+.sb-btn{
+  width:44px;height:44px;border-radius:14px;border:none;cursor:pointer;
+  background:transparent;color:var(--muted);
+  display:flex;align-items:center;justify-content:center;
+  transition:all .2s;text-decoration:none;
+}
+.sb-btn:hover,.sb-btn.active{background:var(--glass);color:var(--orange)}
+.sb-spacer{flex:1}
+.sb-user{
+  width:36px;height:36px;border-radius:50%;
+  background:linear-gradient(135deg,var(--orange),#c2410c);
+  display:flex;align-items:center;justify-content:center;
+  font-size:14px;font-weight:700;color:#fff;
+}
+
+.main{flex:1;padding:32px 36px;overflow:auto}
+
+/* ─── HEADER ─── */
+.page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:32px}
+.page-header h1{font-size:28px;font-weight:700;letter-spacing:-.5px}
+.page-header h1 span{color:var(--orange)}
+.back-link{
+  display:inline-flex;align-items:center;gap:8px;
+  background:var(--glass);border:1px solid var(--glass-border);
+  border-radius:var(--radius-sm);padding:9px 16px;
+  font-size:13px;color:var(--muted);text-decoration:none;
+  transition:all .2s;backdrop-filter:blur(10px);
+}
+.back-link:hover{color:var(--text);border-color:rgba(255,255,255,.2)}
+
+/* ─── SECTION ─── */
+.section{
+  background:var(--glass);border:1px solid var(--glass-border);
+  border-radius:var(--radius);backdrop-filter:blur(20px);
+  overflow:hidden;margin-bottom:24px;
+}
+.section-header{
+  padding:20px 24px;border-bottom:1px solid var(--glass-border);
+  display:flex;align-items:center;gap:10px;
+}
+.accent-bar{width:3px;height:18px;border-radius:2px;background:linear-gradient(to bottom,#f97316,#c2410c)}
+.section-header h2{font-size:16px;font-weight:600}
+.section-body{padding:24px}
+
+/* ─── FORM GRID ─── */
+.form-row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:14px;align-items:end}
+
+label{
+  display:block;font-size:11px;font-weight:600;text-transform:uppercase;
+  letter-spacing:.7px;color:var(--muted);margin-bottom:7px;
+}
+input[type=text],input[type=password],select{
+  width:100%;
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.10);
+  border-radius:var(--radius-sm);
+  padding:12px 14px;
+  font-size:13px;color:var(--text);
+  outline:none;transition:border-color .2s,background .2s;font-family:inherit;
+}
+input[type=text]:focus,input[type=password]:focus,select:focus{
+  border-color:rgba(249,115,22,.5);background:rgba(255,255,255,.08);
+  box-shadow:0 0 0 3px rgba(249,115,22,.12);
+}
+input::placeholder{color:var(--dim)}
+select option{background:#1a1208;color:var(--text)}
+
+/* ─── BUTTONS ─── */
+.btn{
+  padding:11px 20px;border:none;border-radius:var(--radius-sm);
+  font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;
+  font-family:inherit;transition:all .2s;
+}
+.btn-primary{
+  background:linear-gradient(135deg,#f97316,#c2410c);color:#fff;
+  box-shadow:0 4px 16px rgba(249,115,22,.25);
+}
+.btn-primary:hover{opacity:.88;transform:translateY(-1px)}
+.btn-sm{
+  padding:8px 14px;font-size:12px;border-radius:9px;
+}
+.btn-set{
+  background:rgba(245,158,11,.12);color:#fbbf24;
+  border:1px solid rgba(245,158,11,.2);
+}
+.btn-set:hover{background:rgba(245,158,11,.2)}
+.btn-danger{
+  background:rgba(239,68,68,.12);color:#f87171;
+  border:1px solid rgba(239,68,68,.2);
+}
+.btn-danger:hover{background:rgba(239,68,68,.2)}
+
+/* ─── TABLE ─── */
+table{width:100%;border-collapse:collapse}
+th{
+  text-align:left;padding:12px 18px;font-size:10px;color:var(--dim);
+  text-transform:uppercase;letter-spacing:.8px;
+  border-bottom:1px solid var(--glass-border);font-weight:600;white-space:nowrap;
+}
+td{
+  padding:14px 18px;font-size:13px;
+  border-bottom:1px solid rgba(255,255,255,.04);
+}
+tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:rgba(255,255,255,.03)}
+
+.badge-role{
+  display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;
+}
+.badge-admin {background:rgba(249,115,22,.12);color:#fb923c;border:1px solid rgba(249,115,22,.2)}
+.badge-viewer{background:rgba(56,189,248,.12);color:#7dd3fc;border:1px solid rgba(56,189,248,.2)}
+.you{color:#22c55e;font-size:11px;margin-left:6px;font-weight:600}
+.dim-text{color:var(--dim);font-size:12px}
+
+/* ─── ERROR ─── */
+.error-box{
+  background:rgba(239,68,68,.10);border:1px solid rgba(239,68,68,.20);
+  border-radius:var(--radius-sm);padding:12px 16px;
+  font-size:13px;color:#fca5a5;margin-bottom:20px;
+}
+.error-box ul{margin-left:16px;margin-top:4px}
+
+.pw-form{display:flex;gap:8px;align-items:center}
+.pw-form input{flex:1;min-width:130px}
+
+@media(max-width:900px){
+  .form-row{grid-template-columns:1fr 1fr;gap:12px}
+  .sidebar{display:none}
+  .main{padding:20px 16px}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <nav class="sidebar">
+    <div class="sb-logo">
+      <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6
+             11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623
+             5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152
+             c-3.196 0-6.1-1.248-8.25-3.285z"/>
+      </svg>
+    </div>
+    <a href="{{ url_for('index') }}" class="sb-btn" title="Dashboard" style="text-decoration:none">
+      <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+        <rect x="3" y="3" width="7" height="7" rx="1.5" stroke="currentColor"/>
+        <rect x="14" y="3" width="7" height="7" rx="1.5" stroke="currentColor"/>
+        <rect x="3" y="14" width="7" height="7" rx="1.5" stroke="currentColor"/>
+        <rect x="14" y="14" width="7" height="7" rx="1.5" stroke="currentColor"/>
+      </svg>
+    </a>
+    <a href="{{ url_for('admin_users') }}" class="sb-btn active" title="Users" style="text-decoration:none">
+      <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952
+             4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07
+             M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766
+             l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0
+             3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/>
+      </svg>
+    </a>
+    <div class="sb-spacer"></div>
+    <div class="sb-user">{{ session_username[0]|upper if session_username else 'A' }}</div>
+  </nav>
+
+  <main class="main">
+    <div class="page-header">
+      <div>
+        <h1>User <span>Management</span></h1>
+        <div style="font-size:13px;color:var(--muted);margin-top:4px">Create and manage dashboard access</div>
+      </div>
+      <a href="{{ url_for('index') }}" class="back-link">
+        <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"/>
+        </svg>
+        Back to Dashboard
+      </a>
+    </div>
+
+    {% if errors %}
+    <div class="error-box">
+      {% if errors|length == 1 %}{{ errors[0] }}
+      {% else %}<ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Create user -->
+    <div class="section">
+      <div class="section-header">
+        <div class="accent-bar"></div>
+        <h2>Create New User</h2>
+      </div>
+      <div class="section-body">
+        <form method="POST" action="{{ url_for('admin_create_user') }}" autocomplete="off">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <div class="form-row">
+            <div>
+              <label>Username</label>
+              <input type="text" name="username" maxlength="32" placeholder="e.g. john"
+                     value="{{ form_username or '' }}"
+                     pattern="[a-zA-Z0-9_]{3,32}" title="3–32 chars, letters/numbers/underscore" required>
+            </div>
+            <div>
+              <label>Password</label>
+              <input type="password" name="password" minlength="8" maxlength="256"
+                     placeholder="Min 8 characters" required>
+            </div>
+            <div>
+              <label>Role</label>
+              <select name="role">
+                <option value="viewer" {% if form_role == 'viewer' %}selected{% endif %}>Viewer</option>
+                <option value="admin"  {% if form_role == 'admin'  %}selected{% endif %}>Admin</option>
+              </select>
+            </div>
+            <div>
+              <button type="submit" class="btn btn-primary">Create User</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- User list -->
+    <div class="section">
+      <div class="section-header">
+        <div class="accent-bar"></div>
+        <h2>Dashboard Users</h2>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Username</th>
+            <th>Role</th>
+            <th>Created</th>
+            <th>Last Login</th>
+            <th>Created By</th>
+            <th>Change Password</th>
+            <th>Delete</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td style="font-weight:500">
+              {{ u[1] }}
+              {% if u[0] == current_user_id %}<span class="you">● you</span>{% endif %}
+            </td>
+            <td><span class="badge-role badge-{{ u[2] }}">{{ u[2] }}</span></td>
+            <td class="dim-text">{{ u[3] }}</td>
+            <td class="dim-text">{{ u[4] or '—' }}</td>
+            <td class="dim-text">{{ u[5] or '—' }}</td>
+            <td>
+              <form method="POST" action="{{ url_for('admin_change_password') }}"
+                    class="pw-form" autocomplete="off">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="uid"   value="{{ u[0] }}">
+                <input type="password" name="new_password" placeholder="New password"
+                       minlength="8" maxlength="256">
+                <button type="submit" class="btn btn-sm btn-set">Set</button>
+              </form>
+            </td>
+            <td>
+              {% if u[0] != current_user_id %}
+              <form method="POST" action="{{ url_for('admin_delete_user', uid=u[0]) }}"
+                    onsubmit="return confirm('Delete user {{ u[1] }}?')">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+              </form>
+              {% else %}
+              <span class="dim-text">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+  </main>
+</div>
+</body>
+</html>

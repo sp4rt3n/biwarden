@@ -15,20 +15,60 @@ services:
       LOG_LEVEL: "info"
       SHOW_PASSWORD_HINT: "false"
       TZ: "Asia/Colombo"
+      ORG_EVENTS_ENABLED: "true"
+      ROCKET_PORT: "8080"
     volumes:
       - ./data/dev:/data
     networks:
       - vault_quick_net
 
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    container_name: cloudflared_quick
-    restart: on-failure
-    command: tunnel --no-autoupdate --url http://vaultwarden:80
+  nginx:
+    image: nginx:alpine
+    container_name: vw_nginx
+    restart: unless-stopped
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     networks:
       - vault_quick_net
     depends_on:
       - vaultwarden
+      - dashboard
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared_quick
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://nginx:80
+    networks:
+      - vault_quick_net
+    depends_on:
+      - nginx
+
+  cloudflared-monitor:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared_monitor
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://dashboard:5000
+    networks:
+      - vault_quick_net
+    depends_on:
+      - dashboard
+
+  kv-sync:
+    build: ./kv-sync
+    container_name: vw_kv_sync
+    restart: on-failure
+    environment:
+      CF_ACCOUNT_ID: ${CF_ACCOUNT_ID:-}
+      CF_KV_NAMESPACE_ID: ${CF_KV_NAMESPACE_ID:-}
+      CF_API_TOKEN: ${CF_API_TOKEN:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - vault_quick_net
+    depends_on:
+      - cloudflared
+      - cloudflared-monitor
 
   dashboard:
     build: ./dashboard
@@ -42,9 +82,12 @@ services:
       VW_CLIENT_ID: ${VW_CLIENT_ID:-}
       VW_CLIENT_SECRET: ${VW_CLIENT_SECRET:-}
       VW_ORG_ID: ${VW_ORG_ID:-}
+      DASHBOARD_ADMIN_USER: ${DASHBOARD_ADMIN_USER:-admin}
+      DASHBOARD_ADMIN_PASS: ${DASHBOARD_ADMIN_PASS:-}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./data/dashboard:/app/data
+      - ./data/dev:/vw-data:ro
     networks:
       - vault_quick_net
     depends_on:

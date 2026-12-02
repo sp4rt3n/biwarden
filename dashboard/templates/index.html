@@ -5,167 +5,551 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Vaultwarden Monitor</title>
 <style>
-  *{margin:0;padding:0;box-sizing:border-box}
-  body{background:#0f1117;color:#e2e8f0;font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh}
-  header{background:#1a1d2e;border-bottom:1px solid #2d3748;padding:16px 28px;display:flex;align-items:center;gap:14px}
-  header svg{color:#7c3aed}
-  header h1{font-size:20px;font-weight:700;color:#fff}
-  header span{font-size:13px;color:#64748b;margin-left:auto}
-  .dot{width:9px;height:9px;border-radius:50%;background:#22c55e;animation:pulse 2s infinite;margin-left:auto}
-  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
-  .container{max-width:1400px;margin:0 auto;padding:24px 28px}
-  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
-  .card{background:#1a1d2e;border:1px solid #2d3748;border-radius:12px;padding:20px 24px}
-  .card .label{font-size:12px;color:#64748b;text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px}
-  .card .value{font-size:34px;font-weight:700}
-  .card.success .value{color:#22c55e}
-  .card.danger  .value{color:#ef4444}
-  .card.warning .value{color:#f59e0b}
-  .card.info    .value{color:#3b82f6}
-  .section{background:#1a1d2e;border:1px solid #2d3748;border-radius:12px;overflow:hidden}
-  .section-header{padding:16px 20px;border-bottom:1px solid #2d3748;display:flex;align-items:center;justify-content:space-between}
-  .section-header h2{font-size:15px;font-weight:600}
-  .section-header .count{background:#2d3748;color:#94a3b8;font-size:12px;padding:3px 10px;border-radius:20px}
-  table{width:100%;border-collapse:collapse}
-  th{text-align:left;padding:11px 16px;font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:.6px;border-bottom:1px solid #2d3748;white-space:nowrap}
-  td{padding:12px 16px;font-size:13px;border-bottom:1px solid #1e2435;white-space:nowrap}
-  tr:last-child td{border-bottom:none}
-  tr:hover td{background:#1e2435}
-  .badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600}
-  .badge.success{background:#14532d;color:#4ade80}
-  .badge.danger {background:#450a0a;color:#f87171}
-  .badge.warning{background:#451a03;color:#fbbf24}
-  .badge.info   {background:#1e3a5f;color:#60a5fa}
-  .source-api{color:#7c3aed;font-size:11px}
-  .source-log{color:#64748b;font-size:11px}
-  .new-row{animation:flash .6s ease}
-  @keyframes flash{0%{background:#1e3a5f}100%{background:transparent}}
-  .empty{text-align:center;padding:48px;color:#4a5568;font-size:14px}
-  @media(max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}}
+*{margin:0;padding:0;box-sizing:border-box}
+
+:root{
+  --orange:#f97316;
+  --orange-soft:#fb923c;
+  --orange-dim:rgba(249,115,22,.18);
+  --glass:rgba(255,255,255,.06);
+  --glass-border:rgba(255,255,255,.10);
+  --glass-hover:rgba(255,255,255,.10);
+  --text:#f1f0ee;
+  --muted:#9d9b96;
+  --dim:#5a5855;
+  --success:#22c55e;
+  --danger:#ef4444;
+  --warning:#f59e0b;
+  --info:#38bdf8;
+  --radius:20px;
+  --radius-sm:12px;
+}
+
+body{
+  background:#100e0a;
+  color:var(--text);
+  font-family:'SF Pro Display','Segoe UI',system-ui,sans-serif;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* Ambient background blobs */
+body::before{
+  content:'';
+  position:fixed;top:0;left:0;right:0;bottom:0;
+  background:
+    radial-gradient(ellipse 60% 50% at 20% 10%, rgba(249,115,22,.12) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 60% at 80% 80%, rgba(120,53,15,.18) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 40% at 60% 30%, rgba(30,20,10,.8) 0%, transparent 60%);
+  pointer-events:none;
+  z-index:0;
+}
+
+/* ─── LAYOUT ─── */
+.layout{display:flex;min-height:100vh;position:relative;z-index:1}
+
+/* ─── SIDEBAR ─── */
+.sidebar{
+  width:72px;
+  display:flex;flex-direction:column;align-items:center;
+  padding:28px 0;gap:8px;
+  background:rgba(255,255,255,.03);
+  border-right:1px solid var(--glass-border);
+  position:sticky;top:0;height:100vh;
+  backdrop-filter:blur(20px);
+}
+.sb-logo{
+  width:44px;height:44px;border-radius:14px;
+  background:linear-gradient(135deg,#f97316,#c2410c);
+  display:flex;align-items:center;justify-content:center;
+  margin-bottom:20px;box-shadow:0 0 24px rgba(249,115,22,.4);
+}
+.sb-logo svg{color:#fff}
+.sb-btn{
+  width:44px;height:44px;border-radius:14px;border:none;cursor:pointer;
+  background:transparent;color:var(--muted);
+  display:flex;align-items:center;justify-content:center;
+  transition:all .2s;position:relative;
+}
+.sb-btn:hover,.sb-btn.active{background:var(--glass);color:var(--orange)}
+.sb-btn.active::before{
+  content:'';position:absolute;left:-1px;top:50%;transform:translateY(-50%);
+  width:3px;height:22px;background:var(--orange);border-radius:0 3px 3px 0;
+}
+.sb-spacer{flex:1}
+.sb-user{
+  width:36px;height:36px;border-radius:50%;
+  background:linear-gradient(135deg,var(--orange),#c2410c);
+  display:flex;align-items:center;justify-content:center;
+  font-size:14px;font-weight:700;color:#fff;cursor:pointer;
+  position:relative;
+}
+.sb-user-menu{
+  position:absolute;bottom:0;left:calc(100% + 12px);
+  background:rgba(20,16,10,.95);border:1px solid var(--glass-border);
+  border-radius:var(--radius-sm);padding:8px;min-width:160px;
+  display:none;backdrop-filter:blur(20px);z-index:100;
+}
+.sb-user:hover .sb-user-menu{display:block}
+.sb-user-menu a{
+  display:block;padding:8px 12px;font-size:13px;color:var(--muted);
+  text-decoration:none;border-radius:8px;transition:all .15s;
+}
+.sb-user-menu a:hover{background:var(--glass);color:var(--text)}
+.sb-user-menu .sep{height:1px;background:var(--glass-border);margin:4px 0}
+.sb-user-menu .signout{color:#ef4444}
+.sb-user-menu .signout:hover{background:rgba(239,68,68,.1);color:#ef4444}
+
+/* ─── MAIN ─── */
+.main{flex:1;padding:32px 36px;overflow:auto}
+
+/* ─── HEADER ─── */
+.page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:32px}
+.page-header h1{font-size:28px;font-weight:700;letter-spacing:-.5px}
+.page-header h1 span{color:var(--orange)}
+.header-meta{display:flex;align-items:center;gap:12px}
+.live-pill{
+  display:flex;align-items:center;gap:7px;
+  background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.2);
+  border-radius:20px;padding:6px 14px;font-size:12px;font-weight:600;color:#22c55e;
+}
+.live-dot{width:7px;height:7px;border-radius:50%;background:#22c55e;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(34,197,94,.4)}50%{opacity:.7;box-shadow:0 0 0 5px transparent}}
+.time-chip{
+  background:var(--glass);border:1px solid var(--glass-border);
+  border-radius:20px;padding:6px 14px;font-size:12px;color:var(--muted);
+  backdrop-filter:blur(10px);
+}
+.dl-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  background:linear-gradient(135deg,rgba(249,115,22,.18),rgba(194,65,12,.18));
+  border:1px solid rgba(249,115,22,.35);
+  border-radius:20px;padding:6px 16px;
+  font-size:12px;font-weight:600;color:var(--orange-soft);
+  text-decoration:none;transition:all .2s;backdrop-filter:blur(10px);
+}
+.dl-btn:hover{background:linear-gradient(135deg,rgba(249,115,22,.30),rgba(194,65,12,.30));
+              border-color:rgba(249,115,22,.6);color:#fff}
+
+/* ─── STAT CARDS ─── */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
+
+.stat-card{
+  background:var(--glass);
+  border:1px solid var(--glass-border);
+  border-radius:var(--radius);
+  padding:24px 22px 20px;
+  backdrop-filter:blur(20px);
+  position:relative;overflow:hidden;
+  transition:transform .2s,border-color .2s;
+}
+.stat-card:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.18)}
+.stat-card::after{
+  content:'';position:absolute;top:0;right:0;
+  width:80px;height:80px;border-radius:50%;
+  transform:translate(20px,-20px);
+  opacity:.12;
+}
+.stat-card.c-success::after{background:#22c55e}
+.stat-card.c-danger::after {background:#ef4444}
+.stat-card.c-warning::after{background:#f59e0b}
+.stat-card.c-orange::after {background:#f97316}
+
+.stat-icon{
+  width:38px;height:38px;border-radius:11px;
+  display:flex;align-items:center;justify-content:center;
+  margin-bottom:14px;font-size:18px;
+}
+.c-success .stat-icon{background:rgba(34,197,94,.15);color:#22c55e}
+.c-danger  .stat-icon{background:rgba(239,68,68,.15);color:#ef4444}
+.c-warning .stat-icon{background:rgba(245,158,11,.15);color:#f59e0b}
+.c-orange  .stat-icon{background:rgba(249,115,22,.15);color:#f97316}
+
+.stat-label{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin-bottom:6px}
+.stat-value{font-size:36px;font-weight:800;line-height:1;letter-spacing:-1px}
+.c-success .stat-value{color:#22c55e}
+.c-danger  .stat-value{color:#ef4444}
+.c-warning .stat-value{color:#f59e0b}
+.c-orange  .stat-value{color:#f97316}
+.stat-sub{font-size:11px;color:var(--dim);margin-top:6px}
+
+/* ─── ACTIVITY SECTION ─── */
+.section{
+  background:var(--glass);
+  border:1px solid var(--glass-border);
+  border-radius:var(--radius);
+  overflow:hidden;
+  backdrop-filter:blur(20px);
+}
+.section-header{
+  padding:20px 24px;
+  border-bottom:1px solid var(--glass-border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.section-title{display:flex;align-items:center;gap:10px}
+.section-title h2{font-size:16px;font-weight:600}
+.section-title .accent-bar{
+  width:3px;height:18px;border-radius:2px;
+  background:linear-gradient(to bottom,var(--orange),#c2410c);
+}
+.event-count-badge{
+  background:var(--orange-dim);
+  border:1px solid rgba(249,115,22,.25);
+  color:var(--orange-soft);
+  font-size:11px;font-weight:600;
+  padding:4px 12px;border-radius:20px;
+}
+
+/* ─── TABLE ─── */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:720px}
+th{
+  text-align:left;padding:12px 18px;
+  font-size:10px;color:var(--dim);
+  text-transform:uppercase;letter-spacing:.8px;
+  border-bottom:1px solid var(--glass-border);
+  white-space:nowrap;font-weight:600;
+}
+td{
+  padding:14px 18px;font-size:13px;
+  border-bottom:1px solid rgba(255,255,255,.04);
+  white-space:nowrap;
+}
+tr:last-child td{border-bottom:none}
+tbody tr{transition:background .15s}
+tbody tr:hover td{background:rgba(255,255,255,.04)}
+
+/* ─── BADGES ─── */
+.badge{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:4px 11px;border-radius:20px;font-size:11px;font-weight:600;
+}
+.badge::before{content:'●';font-size:7px}
+.badge.success{background:rgba(34,197,94,.12); color:#4ade80; border:1px solid rgba(34,197,94,.2)}
+.badge.danger {background:rgba(239,68,68,.12);  color:#f87171; border:1px solid rgba(239,68,68,.2)}
+.badge.warning{background:rgba(245,158,11,.12); color:#fbbf24; border:1px solid rgba(245,158,11,.2)}
+.badge.info   {background:rgba(56,189,248,.12); color:#7dd3fc; border:1px solid rgba(56,189,248,.2)}
+
+/* ─── MISC ─── */
+.source-api{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:11px;font-weight:600;color:var(--orange);
+}
+.source-log{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:11px;color:var(--dim);
+}
+.source-api::before,.source-log::before{content:'●';font-size:8px}
+.ip-chip{
+  font-family:'SF Mono',monospace;font-size:12px;
+  background:rgba(255,255,255,.05);border-radius:6px;
+  padding:2px 8px;color:var(--muted);
+}
+.site-link{color:var(--orange);text-decoration:none;font-size:12px}
+.site-link:hover{text-decoration:underline}
+
+.empty{
+  text-align:center;padding:64px 24px;
+  color:var(--dim);font-size:14px;
+}
+.empty svg{display:block;margin:0 auto 14px;opacity:.3}
+
+/* ─── NEW ROW FLASH ─── */
+.new-row td{animation:rowflash .8s ease}
+@keyframes rowflash{0%{background:rgba(249,115,22,.12)}100%{background:transparent}}
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.2)}
+
+@media(max-width:1100px){.stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){
+  .sidebar{display:none}
+  .main{padding:20px 16px}
+  .stats{grid-template-columns:repeat(2,1fr);gap:12px}
+}
 </style>
 </head>
 <body>
-<header>
-  <svg width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
-  </svg>
-  <h1>Vaultwarden Monitor</h1>
-  <span id="last-updated">—</span>
-  <div class="dot"></div>
-</header>
+<div class="layout">
 
-<div class="container">
-  <div class="stats">
-    <div class="card success">
-      <div class="label">Logins Today</div>
-      <div class="value" id="stat-logins">—</div>
+  <!-- ─── SIDEBAR ─── -->
+  <nav class="sidebar">
+    <div class="sb-logo">
+      <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6
+             11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623
+             5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152
+             c-3.196 0-6.1-1.248-8.25-3.285z"/>
+      </svg>
     </div>
-    <div class="card danger">
-      <div class="label">Failed Logins</div>
-      <div class="value" id="stat-failed">—</div>
-    </div>
-    <div class="card warning">
-      <div class="label">Credential Copies</div>
-      <div class="value" id="stat-copies">—</div>
-    </div>
-    <div class="card info">
-      <div class="label">Total Events Today</div>
-      <div class="value" id="stat-total">—</div>
-    </div>
-  </div>
 
-  <div class="section">
-    <div class="section-header">
-      <h2>Live Activity Feed</h2>
-      <span class="count" id="event-count">0 events</span>
+    <!-- Dashboard -->
+    <button class="sb-btn active" title="Dashboard">
+      <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+        <rect x="3" y="3" width="7" height="7" rx="1.5" stroke="currentColor"/>
+        <rect x="14" y="3" width="7" height="7" rx="1.5" stroke="currentColor"/>
+        <rect x="3" y="14" width="7" height="7" rx="1.5" stroke="currentColor"/>
+        <rect x="14" y="14" width="7" height="7" rx="1.5" stroke="currentColor"/>
+      </svg>
+    </button>
+
+    <!-- Activity -->
+    <button class="sb-btn" title="Activity Log">
+      <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2
+             M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+      </svg>
+    </button>
+
+    {% if role == 'admin' %}
+    <!-- Users -->
+    <a href="{{ url_for('admin_users') }}" class="sb-btn" title="Manage Users" style="text-decoration:none">
+      <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952
+             4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07
+             M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766
+             l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0
+             3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0
+             2.625 2.625 0 015.25 0z"/>
+      </svg>
+    </a>
+    {% endif %}
+
+    <div class="sb-spacer"></div>
+
+    <!-- User avatar with dropdown -->
+    <div class="sb-user" title="{{ username }}">
+      {{ username[0]|upper }}
+      <div class="sb-user-menu">
+        <div style="padding:8px 12px 10px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:4px">
+          <div style="font-size:13px;font-weight:600;color:var(--text)">{{ username }}</div>
+          <div style="font-size:11px;color:var(--dim)">{{ role }}</div>
+        </div>
+        {% if role == 'admin' %}
+        <a href="{{ url_for('admin_users') }}">Manage Users</a>
+        {% endif %}
+        <a href="{{ url_for('admin_change_password') }}">Change Password</a>
+        <div class="sep"></div>
+        <a href="{{ url_for('logout') }}" class="signout">Sign out</a>
+      </div>
     </div>
-    <table>
-      <thead>
-        <tr>
-          <th>Time</th>
-          <th>Event</th>
-          <th>User</th>
-          <th>Email</th>
-          <th>IP Address</th>
-          <th>Source</th>
-        </tr>
-      </thead>
-      <tbody id="event-body">
-        <tr><td colspan="6" class="empty">Waiting for events...</td></tr>
-      </tbody>
-    </table>
-  </div>
+  </nav>
+
+  <!-- ─── MAIN CONTENT ─── -->
+  <main class="main">
+
+    <!-- Header -->
+    <div class="page-header">
+      <div>
+        <h1>Vault <span>Monitor</span></h1>
+        <div style="font-size:13px;color:var(--muted);margin-top:4px">
+          Real-time Vaultwarden activity dashboard
+        </div>
+      </div>
+      <div class="header-meta">
+        <div class="live-pill">
+          <span class="live-dot"></span>
+          Live
+        </div>
+        <div class="time-chip" id="last-updated">—</div>
+        <a href="{{ url_for('report_pdf') }}" class="dl-btn" title="Download PDF Report">
+          <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0
+                 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/>
+          </svg>
+          PDF Report
+        </a>
+      </div>
+    </div>
+
+    <!-- Stat Cards -->
+    <div class="stats">
+      <div class="stat-card c-success">
+        <div class="stat-icon">
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75"/>
+          </svg>
+        </div>
+        <div class="stat-label">Logins Today</div>
+        <div class="stat-value" id="stat-logins">—</div>
+        <div class="stat-sub">Successful authentications</div>
+      </div>
+
+      <div class="stat-card c-danger">
+        <div class="stat-icon">
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+          </svg>
+        </div>
+        <div class="stat-label">Failed Logins</div>
+        <div class="stat-value" id="stat-failed">—</div>
+        <div class="stat-sub">Auth failures today</div>
+      </div>
+
+      <div class="stat-card c-warning">
+        <div class="stat-icon">
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"/>
+          </svg>
+        </div>
+        <div class="stat-label">Credential Copies</div>
+        <div class="stat-value" id="stat-copies">—</div>
+        <div class="stat-sub">Items accessed today</div>
+      </div>
+
+      <div class="stat-card c-orange">
+        <div class="stat-icon">
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
+          </svg>
+        </div>
+        <div class="stat-label">Total Events Today</div>
+        <div class="stat-value" id="stat-total">—</div>
+        <div class="stat-sub">All activity today</div>
+      </div>
+    </div>
+
+    <!-- Activity Feed -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">
+          <div class="accent-bar"></div>
+          <h2>Live Activity Feed</h2>
+        </div>
+        <span class="event-count-badge" id="event-count">0 events</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Event</th>
+              <th>User</th>
+              <th>Email</th>
+              <th>IP Address</th>
+              <th>Site</th>
+              <th>Source</th>
+            </tr>
+          </thead>
+          <tbody id="event-body">
+            <tr>
+              <td colspan="7" class="empty">
+                <svg width="40" height="40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"
+                    d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
+                </svg>
+                Waiting for events…
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
 </div>
 
 <script>
-  let eventCount = 0;
+  const URL_EVENTS = "{{ url_for('api_events') }}";
+  const URL_STATS  = "{{ url_for('api_stats') }}";
+  const URL_STREAM = "{{ url_for('stream') }}";
+
+  let highestId = 0;
+  let rowCount  = 0;
+  let sseReady  = false;
   const tbody = document.getElementById('event-body');
 
   function loadStats() {
-    fetch('/api/stats').then(r => r.json()).then(d => {
+    fetch(URL_STATS).then(r => r.json()).then(d => {
       document.getElementById('stat-logins').textContent = d.logins_today;
-      document.getElementById('stat-failed').textContent  = d.failed_today;
-      document.getElementById('stat-copies').textContent  = d.copies_today;
-      document.getElementById('stat-total').textContent   = d.total_events;
-      document.getElementById('last-updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+      document.getElementById('stat-failed').textContent = d.failed_today;
+      document.getElementById('stat-copies').textContent = d.copies_today;
+      document.getElementById('stat-total').textContent  = d.total_events;
+      document.getElementById('last-updated').textContent =
+        'Updated ' + new Date().toLocaleTimeString();
     });
+  }
+
+  function buildRow(ev, flash) {
+    const tr   = document.createElement('tr');
+    if (flash) tr.classList.add('new-row');
+    const user  = ev.user_name  || '—';
+    const email = ev.user_email || '—';
+    const ip    = ev.ip_address
+      ? `<span class="ip-chip">${ev.ip_address}</span>`
+      : '—';
+    const site  = ev.site
+      ? `<a href="https://${ev.site}" target="_blank" class="site-link">${ev.site}</a>`
+      : '—';
+    const src   = ev.source === 'api'
+      ? '<span class="source-api">API</span>'
+      : '<span class="source-log">Log</span>';
+    tr.innerHTML = `
+      <td style="color:var(--muted);font-size:12px">${ev.timestamp}</td>
+      <td><span class="badge ${ev.badge}">${ev.event_type}</span></td>
+      <td style="font-weight:500">${user}</td>
+      <td style="color:var(--muted)">${email}</td>
+      <td>${ip}</td>
+      <td>${site}</td>
+      <td>${src}</td>`;
+    return tr;
   }
 
   function loadInitial() {
-    fetch('/api/events').then(r => r.json()).then(events => {
+    fetch(URL_EVENTS).then(r => r.json()).then(events => {
       tbody.innerHTML = '';
-      events.reverse().forEach(addRow);
+      if (!events.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty">
+          <svg width="40" height="40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"
+              d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
+          </svg>Waiting for events…</td></tr>`;
+        rowCount = 0;
+        document.getElementById('event-count').textContent = '0 events';
+        return;
+      }
+      events.forEach(ev => {
+        if (ev.id > highestId) highestId = ev.id;
+        tbody.appendChild(buildRow(ev, false));
+      });
+      rowCount = events.length;
+      document.getElementById('event-count').textContent = rowCount + ' events';
     });
   }
 
-  function addRow(ev, prepend = false) {
-    const empty = tbody.querySelector('.empty');
-    if (empty) tbody.innerHTML = '';
-
-    const tr = document.createElement('tr');
-    if (prepend) tr.classList.add('new-row');
-
-    const user  = ev.user_name  || '—';
-    const email = ev.user_email || '—';
-    const ip    = ev.ip_address || '—';
-    const src   = ev.source === 'api'
-      ? '<span class="source-api">● API</span>'
-      : '<span class="source-log">● Log</span>';
-
-    tr.innerHTML = `
-      <td>${ev.timestamp}</td>
-      <td><span class="badge ${ev.badge}">${ev.event_type}</span></td>
-      <td>${user}</td>
-      <td>${email}</td>
-      <td>${ip}</td>
-      <td>${src}</td>`;
-
-    if (prepend) {
-      tbody.insertBefore(tr, tbody.firstChild);
-      // keep max 200 rows
+  function pollNew() {
+    if (!highestId) return;
+    fetch(URL_EVENTS + '?since=' + highestId).then(r => r.json()).then(events => {
+      if (!events.length) return;
+      const empty = tbody.querySelector('.empty');
+      if (empty) tbody.innerHTML = '';
+      events.slice().reverse().forEach(ev => {
+        if (ev.id > highestId) highestId = ev.id;
+        tbody.insertBefore(buildRow(ev, true), tbody.firstChild);
+        rowCount++;
+      });
       while (tbody.children.length > 200) tbody.removeChild(tbody.lastChild);
-    } else {
-      tbody.appendChild(tr);
-    }
-
-    eventCount++;
-    document.getElementById('event-count').textContent = eventCount + ' events';
+      document.getElementById('event-count').textContent = rowCount + ' events';
+      loadStats();
+    });
   }
 
-  // SSE for real-time new events
-  const es = new EventSource('/stream');
-  es.onmessage = e => {
-    const ev = JSON.parse(e.data);
-    addRow(ev, true);
-    loadStats();
-  };
+  const es = new EventSource(URL_STREAM);
+  es.onmessage = () => { pollNew(); };
+  es.onopen    = () => { if (sseReady) pollNew(); sseReady = true; };
+  es.onerror   = () => { sseReady = false; };
 
-  // initial load
   loadInitial();
   loadStats();
-  // auto-refresh stats every 10s and events every 10s (fallback if SSE misses)
+  setInterval(pollNew,    5000);
   setInterval(loadStats, 10000);
-  setInterval(loadInitial, 10000);
 </script>
 </body>
 </html>
