@@ -884,14 +884,57 @@ def report_pdf():
     from weasyprint import HTML as WHTML
     from collections import Counter, defaultdict
 
+    # ── Read filter params (same as /api/events) ──
+    time_filter = request.args.get("time", "all").strip()
+    user_email  = request.args.get("email", "").strip()
+    site_filter = request.args.get("site", "").strip()
+    source_filt = request.args.get("source", "").strip()
+
+    conditions, params = [], []
+    if time_filter == "today":
+        conditions.append("timestamp LIKE ?")
+        params.append(datetime.now().strftime("%Y-%m-%d") + "%")
+    elif time_filter == "7d":
+        conditions.append("timestamp >= ?")
+        params.append((datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d"))
+    elif time_filter == "30d":
+        conditions.append("timestamp >= ?")
+        params.append((datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d"))
+    elif time_filter.startswith("date:"):
+        specific_date = time_filter[5:10]
+        if specific_date:
+            conditions.append("timestamp LIKE ?")
+            params.append(specific_date + "%")
+    if user_email:
+        conditions.append("user_email = ?")
+        params.append(user_email)
+    if site_filter:
+        conditions.append("site = ?")
+        params.append(site_filter)
+    if source_filt in ("api", "log"):
+        conditions.append("source = ?")
+        params.append(source_filt)
+
+    where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
+
+    # Build human-readable filter summary for the PDF header
+    filter_labels = []
+    if time_filter == "today":       filter_labels.append("Today")
+    elif time_filter == "7d":        filter_labels.append("Last 7 Days")
+    elif time_filter == "30d":       filter_labels.append("Last 30 Days")
+    elif time_filter.startswith("date:"): filter_labels.append("Date: " + time_filter[5:15])
+    if user_email:                   filter_labels.append(f"User: {user_email}")
+    if site_filter:                  filter_labels.append(f"Site: {site_filter}")
+    if source_filt:                  filter_labels.append(f"Source: {source_filt.upper()}")
+    filter_summary = ", ".join(filter_labels) if filter_labels else "All Events"
+
     today = datetime.now(TZ).strftime("%Y-%m-%d")
     c = sqlite3.connect(DB)
-    # Fetch all events: id, timestamp, event_type, event_code, user_name,
-    #                   user_email, ip_address, source, badge, site
     events = c.execute(
-        "SELECT id, timestamp, event_type, event_code, badge, user_name,"
-        "       user_email, ip_address, site, source"
-        " FROM events ORDER BY timestamp DESC, id DESC"
+        f"SELECT id, timestamp, event_type, event_code, badge, user_name,"
+        f"       user_email, ip_address, site, source"
+        f" FROM events {where} ORDER BY timestamp DESC, id DESC",
+        params
     ).fetchall()
 
     def q(sql, *a): return c.execute(sql, a).fetchone()[0]
@@ -991,6 +1034,7 @@ def report_pdf():
         suspicious=suspicious,
         report_date=report_date,
         generated_at=generated_at,
+        filter_summary=filter_summary,
     )
 
     pdf_bytes = WHTML(string=html_str).write_pdf()

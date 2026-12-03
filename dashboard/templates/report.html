@@ -214,12 +214,12 @@ body {
 <div class="report-header">
   <div class="title-block">
     <div class="brand">VAULTWARDEN <span>SECURITY</span> REPORT</div>
-    <div class="subtitle">Executive Activity &amp; Security Summary — All Activity Log</div>
+    <div class="subtitle">Executive Activity &amp; Security Summary — {{ filter_summary }}</div>
   </div>
   <div class="meta">
     <strong>{{ report_date }}</strong>
     Generated: {{ generated_at }}<br>
-    Period: All recorded events<br>
+    Filter: {{ filter_summary }}<br>
     Prepared by: Vaultwarden Monitor
   </div>
 </div>

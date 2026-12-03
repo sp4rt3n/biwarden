@@ -396,7 +396,7 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
           Live
         </div>
         <div class="time-chip" id="last-updated">—</div>
-        <a href="{{ url_for('report_pdf') }}" class="dl-btn" title="Download PDF Report">
+        <a href="#" id="pdf-btn" class="dl-btn" title="Download PDF Report (current filters apply)">
           <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
             <path stroke-linecap="round" stroke-linejoin="round"
               d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0
@@ -754,10 +754,34 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
   es.onopen    = () => { if (sseReady) pollNew(); sseReady = true; };
   es.onerror   = () => { sseReady = false; };
 
+  // ── PDF button — always carries current filters ───────────────
+  const PDF_BASE = "{{ url_for('report_pdf') }}";
+  function updatePdfBtn() {
+    const p = new URLSearchParams();
+    const f = getFilters();
+    if (f.time === 'date') {
+      const d = document.getElementById('f-date').value;
+      if (d) p.set('time', 'date:' + d);
+    } else if (f.time && f.time !== 'all') {
+      p.set('time', f.time);
+    }
+    if (f.email)  p.set('email',  f.email);
+    if (f.site)   p.set('site',   f.site);
+    if (f.source) p.set('source', f.source);
+    const qs = p.toString();
+    document.getElementById('pdf-btn').href = PDF_BASE + (qs ? '?' + qs : '');
+  }
+
+  // Keep PDF URL in sync whenever any filter changes
+  document.querySelectorAll('.filter-select, #f-date').forEach(el => {
+    el.addEventListener('change', updatePdfBtn);
+  });
+
   // ── Boot ──────────────────────────────────────────────────────
   loadFilterOptions();
   reloadFiltered();
   loadStats();
+  updatePdfBtn();
   setInterval(pollNew,    5000);
   setInterval(loadStats, 10000);
   // Refresh filter options every 30s to pick up new users/sites
