@@ -13,7 +13,7 @@ import secrets
 import docker
 import bcrypt
 from collections import deque
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 from functools import wraps
 from flask_limiter import Limiter
@@ -751,21 +751,88 @@ def index():
 @app.route("/api/events")
 @login_required
 def api_events():
-    since = request.args.get("since", 0, type=int)
+    since       = request.args.get("since", 0, type=int)
+    time_filter = request.args.get("time", "all").strip()
+    user_email  = request.args.get("email", "").strip()
+    site        = request.args.get("site", "").strip()
+    source      = request.args.get("source", "").strip()
+
+    conditions, params = [], []
+
+    if since:
+        conditions.append("id > ?")
+        params.append(since)
+
+    if time_filter == "today":
+        conditions.append("timestamp LIKE ?")
+        params.append(datetime.now().strftime("%Y-%m-%d") + "%")
+    elif time_filter == "7d":
+        conditions.append("timestamp >= ?")
+        params.append((datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d"))
+    elif time_filter == "30d":
+        conditions.append("timestamp >= ?")
+        params.append((datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d"))
+
+    if user_email:
+        conditions.append("user_email = ?")
+        params.append(user_email)
+
+    if site:
+        conditions.append("site = ?")
+        params.append(site)
+
+    if source in ("api", "log"):
+        conditions.append("source = ?")
+        params.append(source)
+
+    where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
+    limit = 100 if since else 200
+
     c = sqlite3.connect(DB)
     c.row_factory = sqlite3.Row
-    if since:
-        rows = c.execute(
-            "SELECT * FROM events WHERE id>? ORDER BY timestamp DESC, id DESC LIMIT 100", (since,)
-        ).fetchall()
-    else:
-        rows = c.execute(
-            "SELECT * FROM events ORDER BY timestamp DESC, id DESC LIMIT 200"
-        ).fetchall()
+    rows = c.execute(
+        f"SELECT * FROM events {where} ORDER BY timestamp DESC, id DESC LIMIT {limit}",
+        params
+    ).fetchall()
     c.close()
     resp = jsonify([dict(r) for r in rows])
     resp.headers["Cache-Control"] = "no-store"
     return resp
+
+@app.route("/api/filter-options")
+@login_required
+def api_filter_options():
+    # Users from VW DB (not encrypted)
+    users = []
+    if os.path.exists(VW_DB):
+        try:
+            vw = sqlite3.connect(f"file:{VW_DB}?mode=ro", uri=True)
+            rows = vw.execute(
+                "SELECT name, email FROM users WHERE enabled=1 ORDER BY name"
+            ).fetchall()
+            vw.close()
+            users = [{"name": r[0] or r[1], "email": r[1]} for r in rows]
+        except Exception as e:
+            print(f"[filter-options] VW DB error: {e}", flush=True)
+
+    # Sites from events DB (distinct non-empty values)
+    sites = []
+    try:
+        c = sqlite3.connect(DB)
+        rows = c.execute(
+            "SELECT DISTINCT site FROM events WHERE site != '' ORDER BY site"
+        ).fetchall()
+        # Also grab sites from cipher_site table
+        cs_rows = c.execute(
+            "SELECT DISTINCT domain FROM cipher_site WHERE domain != '' ORDER BY domain"
+        ).fetchall()
+        c.close()
+        site_set = {r[0] for r in rows} | {r[0] for r in cs_rows}
+        sites = sorted(site_set)
+    except Exception as e:
+        print(f"[filter-options] events DB error: {e}", flush=True)
+
+    return jsonify({"users": users, "sites": sites})
 
 @app.route("/api/stats")
 @login_required

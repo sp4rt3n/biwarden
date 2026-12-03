@@ -254,6 +254,44 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
 }
 .empty svg{display:block;margin:0 auto 14px;opacity:.3}
 
+/* ─── FILTER BAR ─── */
+.filter-bar{
+  padding:14px 24px;
+  border-bottom:1px solid var(--glass-border);
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+}
+.filter-select{
+  appearance:none;-webkit-appearance:none;
+  background:rgba(255,255,255,.05);
+  border:1px solid var(--glass-border);
+  border-radius:10px;
+  color:var(--text);
+  font-size:12px;font-weight:500;
+  padding:7px 32px 7px 12px;
+  cursor:pointer;
+  outline:none;
+  transition:border-color .2s,background .2s;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239d9b96' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-position:right 10px center;
+  min-width:120px;max-width:200px;
+}
+.filter-select:hover,.filter-select:focus{
+  border-color:rgba(249,115,22,.4);background-color:rgba(255,255,255,.08);
+}
+.filter-select option{background:#1a1510;color:var(--text)}
+.filter-active{border-color:rgba(249,115,22,.6)!important;color:var(--orange)!important}
+.filter-clear{
+  display:inline-flex;align-items:center;gap:5px;
+  background:rgba(249,115,22,.12);border:1px solid rgba(249,115,22,.25);
+  border-radius:10px;padding:7px 14px;
+  font-size:12px;font-weight:600;color:var(--orange-soft);
+  cursor:pointer;transition:all .2s;white-space:nowrap;
+}
+.filter-clear:hover{background:rgba(249,115,22,.22);border-color:rgba(249,115,22,.5)}
+.filter-clear.hidden{display:none}
+.filter-label{font-size:11px;color:var(--dim);white-space:nowrap}
+
 /* ─── NEW ROW FLASH ─── */
 .new-row td{animation:rowflash .8s ease}
 @keyframes rowflash{0%{background:rgba(249,115,22,.12)}100%{background:transparent}}
@@ -425,6 +463,40 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
         </div>
         <span class="event-count-badge" id="event-count">0 events</span>
       </div>
+      <!-- Filter Bar -->
+      <div class="filter-bar">
+        <span class="filter-label">Filter:</span>
+
+        <select class="filter-select" id="f-time" title="Time range">
+          <option value="all">All Time</option>
+          <option value="today">Today</option>
+          <option value="7d">Last 7 Days</option>
+          <option value="30d">Last 30 Days</option>
+        </select>
+
+        <select class="filter-select" id="f-user" title="User">
+          <option value="">All Users</option>
+        </select>
+
+        <select class="filter-select" id="f-email" title="Email">
+          <option value="">All Emails</option>
+        </select>
+
+        <select class="filter-select" id="f-site" title="Site">
+          <option value="">All Sites</option>
+        </select>
+
+        <select class="filter-select" id="f-source" title="Source">
+          <option value="">All Sources</option>
+          <option value="api">API</option>
+          <option value="log">Log</option>
+        </select>
+
+        <button class="filter-clear hidden" id="f-clear" onclick="clearFilters()">
+          ✕ Clear Filters
+        </button>
+      </div>
+
       <div class="table-wrap">
         <table>
           <thead>
@@ -457,15 +529,103 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
 </div>
 
 <script>
-  const URL_EVENTS = "{{ url_for('api_events') }}";
-  const URL_STATS  = "{{ url_for('api_stats') }}";
-  const URL_STREAM = "{{ url_for('stream') }}";
+  const URL_EVENTS  = "{{ url_for('api_events') }}";
+  const URL_STATS   = "{{ url_for('api_stats') }}";
+  const URL_STREAM  = "{{ url_for('stream') }}";
+  const URL_FILTERS = "{{ url_for('api_filter_options') }}";
 
-  let highestId = 0;
-  let rowCount  = 0;
-  let sseReady  = false;
-  const tbody = document.getElementById('event-body');
+  let highestId  = 0;
+  let rowCount   = 0;
+  let sseReady   = false;
+  let filtersOn  = false;
+  const tbody    = document.getElementById('event-body');
 
+  // ── Filter state ──────────────────────────────────────────────
+  function getFilters() {
+    return {
+      time:   document.getElementById('f-time').value,
+      email:  document.getElementById('f-email').value,
+      site:   document.getElementById('f-site').value,
+      source: document.getElementById('f-source').value,
+    };
+  }
+
+  function buildQuery(extra) {
+    const f = getFilters();
+    const p = new URLSearchParams();
+    if (f.time   && f.time   !== 'all') p.set('time',   f.time);
+    if (f.email)                        p.set('email',  f.email);
+    if (f.site)                         p.set('site',   f.site);
+    if (f.source)                       p.set('source', f.source);
+    if (extra) Object.entries(extra).forEach(([k,v]) => p.set(k, v));
+    return p.toString() ? '?' + p.toString() : '';
+  }
+
+  function isFiltered() {
+    const f = getFilters();
+    return f.time !== 'all' || f.email || f.site || f.source;
+  }
+
+  function updateClearBtn() {
+    const btn = document.getElementById('f-clear');
+    if (isFiltered()) btn.classList.remove('hidden');
+    else              btn.classList.add('hidden');
+    // Highlight active filter selects
+    ['f-time','f-email','f-site','f-source'].forEach(id => {
+      const el = document.getElementById(id);
+      const active = el.value && el.value !== 'all';
+      el.classList.toggle('filter-active', active);
+    });
+  }
+
+  function clearFilters() {
+    document.getElementById('f-time').value   = 'all';
+    document.getElementById('f-user').value   = '';
+    document.getElementById('f-email').value  = '';
+    document.getElementById('f-site').value   = '';
+    document.getElementById('f-source').value = '';
+    updateClearBtn();
+    reloadFiltered();
+  }
+
+  // Sync user → email when user dropdown changes
+  document.getElementById('f-user').addEventListener('change', function() {
+    document.getElementById('f-email').value = this.value;
+    updateClearBtn();
+    reloadFiltered();
+  });
+  ['f-time','f-email','f-site','f-source'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => {
+      // If email changed manually, deselect user dropdown
+      if (id === 'f-email') document.getElementById('f-user').value = document.getElementById('f-email').value;
+      updateClearBtn();
+      reloadFiltered();
+    });
+  });
+
+  // ── Load filter options ───────────────────────────────────────
+  function loadFilterOptions() {
+    fetch(URL_FILTERS).then(r => r.json()).then(data => {
+      const userSel  = document.getElementById('f-user');
+      const emailSel = document.getElementById('f-email');
+      const siteSel  = document.getElementById('f-site');
+
+      // Users (name shown, email as value for both dropdowns)
+      data.users.forEach(u => {
+        const opt1 = new Option(u.name + (u.email ? ' <' + u.email + '>' : ''), u.email);
+        userSel.appendChild(opt1);
+        const opt2 = new Option(u.email, u.email);
+        emailSel.appendChild(opt2);
+      });
+
+      // Sites
+      data.sites.forEach(s => {
+        siteSel.appendChild(new Option(s, s));
+      });
+    }).catch(() => {});
+  }
+
+  // ── Stats ─────────────────────────────────────────────────────
   function loadStats() {
     fetch(URL_STATS).then(r => r.json()).then(d => {
       document.getElementById('stat-logins').textContent = d.logins_today;
@@ -477,23 +637,28 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
     });
   }
 
+  // ── Row builder ───────────────────────────────────────────────
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
   function buildRow(ev, flash) {
-    const tr   = document.createElement('tr');
+    const tr    = document.createElement('tr');
     if (flash) tr.classList.add('new-row');
-    const user  = ev.user_name  || '—';
-    const email = ev.user_email || '—';
+    const user  = esc(ev.user_name  || '—');
+    const email = esc(ev.user_email || '—');
     const ip    = ev.ip_address
-      ? `<span class="ip-chip">${ev.ip_address}</span>`
+      ? `<span class="ip-chip">${esc(ev.ip_address)}</span>`
       : '—';
     const site  = ev.site
-      ? `<a href="https://${ev.site}" target="_blank" class="site-link">${ev.site}</a>`
+      ? `<a href="https://${esc(ev.site)}" target="_blank" class="site-link">${esc(ev.site)}</a>`
       : '—';
     const src   = ev.source === 'api'
       ? '<span class="source-api">API</span>'
       : '<span class="source-log">Log</span>';
     tr.innerHTML = `
-      <td style="color:var(--muted);font-size:12px">${ev.timestamp}</td>
-      <td><span class="badge ${ev.badge}">${ev.event_type}</span></td>
+      <td style="color:var(--muted);font-size:12px">${esc(ev.timestamp)}</td>
+      <td><span class="badge ${esc(ev.badge)}">${esc(ev.event_type)}</span></td>
       <td style="font-weight:500">${user}</td>
       <td style="color:var(--muted)">${email}</td>
       <td>${ip}</td>
@@ -502,17 +667,23 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
     return tr;
   }
 
-  function loadInitial() {
-    fetch(URL_EVENTS).then(r => r.json()).then(events => {
+  function showEmpty(msg) {
+    tbody.innerHTML = `<tr><td colspan="7" class="empty">
+      <svg width="40" height="40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"
+          d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
+      </svg>${msg}</td></tr>`;
+    rowCount = 0;
+    document.getElementById('event-count').textContent = '0 events';
+  }
+
+  // ── Load / reload (respects filters) ─────────────────────────
+  function reloadFiltered() {
+    highestId = 0;
+    fetch(URL_EVENTS + buildQuery()).then(r => r.json()).then(events => {
       tbody.innerHTML = '';
       if (!events.length) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty">
-          <svg width="40" height="40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"
-              d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
-          </svg>Waiting for events…</td></tr>`;
-        rowCount = 0;
-        document.getElementById('event-count').textContent = '0 events';
+        showEmpty(isFiltered() ? 'No events match the selected filters.' : 'Waiting for events…');
         return;
       }
       events.forEach(ev => {
@@ -524,9 +695,13 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
     });
   }
 
+  // ── Poll new events (only when no active filters, to avoid mixing) ─
   function pollNew() {
     if (!highestId) return;
-    fetch(URL_EVENTS + '?since=' + highestId).then(r => r.json()).then(events => {
+    // When filters are active, do a full reload instead of incremental
+    if (isFiltered()) { reloadFiltered(); return; }
+
+    fetch(URL_EVENTS + buildQuery({since: highestId})).then(r => r.json()).then(events => {
       if (!events.length) return;
       const empty = tbody.querySelector('.empty');
       if (empty) tbody.innerHTML = '';
@@ -541,15 +716,20 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
     });
   }
 
+  // ── SSE ───────────────────────────────────────────────────────
   const es = new EventSource(URL_STREAM);
   es.onmessage = () => { pollNew(); };
   es.onopen    = () => { if (sseReady) pollNew(); sseReady = true; };
   es.onerror   = () => { sseReady = false; };
 
-  loadInitial();
+  // ── Boot ──────────────────────────────────────────────────────
+  loadFilterOptions();
+  reloadFiltered();
   loadStats();
   setInterval(pollNew,    5000);
   setInterval(loadStats, 10000);
+  // Refresh filter options every 30s to pick up new users/sites
+  setInterval(loadFilterOptions, 30000);
 </script>
 </body>
 </html>
