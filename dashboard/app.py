@@ -772,6 +772,11 @@ def api_events():
     elif time_filter == "30d":
         conditions.append("timestamp >= ?")
         params.append((datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d"))
+    elif time_filter.startswith("date:"):
+        specific_date = time_filter[5:10]  # YYYY-MM-DD
+        if specific_date:
+            conditions.append("timestamp LIKE ?")
+            params.append(specific_date + "%")
 
     if user_email:
         conditions.append("user_email = ?")

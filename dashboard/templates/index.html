@@ -472,7 +472,11 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
           <option value="today">Today</option>
           <option value="7d">Last 7 Days</option>
           <option value="30d">Last 30 Days</option>
+          <option value="date">Custom Date…</option>
         </select>
+        <input type="date" class="filter-select" id="f-date"
+               style="display:none;min-width:140px;color-scheme:dark"
+               title="Pick a specific date">
 
         <select class="filter-select" id="f-user" title="User">
           <option value="">All Users</option>
@@ -553,17 +557,23 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
   function buildQuery(extra) {
     const f = getFilters();
     const p = new URLSearchParams();
-    if (f.time   && f.time   !== 'all') p.set('time',   f.time);
-    if (f.email)                        p.set('email',  f.email);
-    if (f.site)                         p.set('site',   f.site);
-    if (f.source)                       p.set('source', f.source);
+    if (f.time === 'date') {
+      const d = document.getElementById('f-date').value;
+      if (d) p.set('time', 'date:' + d);
+    } else if (f.time && f.time !== 'all') {
+      p.set('time', f.time);
+    }
+    if (f.email)  p.set('email',  f.email);
+    if (f.site)   p.set('site',   f.site);
+    if (f.source) p.set('source', f.source);
     if (extra) Object.entries(extra).forEach(([k,v]) => p.set(k, v));
     return p.toString() ? '?' + p.toString() : '';
   }
 
   function isFiltered() {
     const f = getFilters();
-    return f.time !== 'all' || f.email || f.site || f.source;
+    const dateOk = f.time === 'date' ? !!document.getElementById('f-date').value : true;
+    return (f.time !== 'all' && dateOk) || f.email || f.site || f.source;
   }
 
   function updateClearBtn() {
@@ -580,6 +590,8 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
 
   function clearFilters() {
     document.getElementById('f-time').value   = 'all';
+    document.getElementById('f-date').value   = '';
+    document.getElementById('f-date').style.display = 'none';
     document.getElementById('f-user').value   = '';
     document.getElementById('f-email').value  = '';
     document.getElementById('f-site').value   = '';
@@ -588,15 +600,35 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
     reloadFiltered();
   }
 
+  // Show/hide date picker based on time selection
+  document.getElementById('f-time').addEventListener('change', function() {
+    const datePicker = document.getElementById('f-date');
+    if (this.value === 'date') {
+      datePicker.style.display = '';
+      datePicker.max = new Date().toISOString().split('T')[0]; // no future dates
+      datePicker.focus();
+    } else {
+      datePicker.style.display = 'none';
+      datePicker.value = '';
+    }
+    updateClearBtn();
+    if (this.value !== 'date') reloadFiltered();
+  });
+
+  // Date picker change
+  document.getElementById('f-date').addEventListener('change', function() {
+    updateClearBtn();
+    if (this.value) reloadFiltered();
+  });
+
   // Sync user → email when user dropdown changes
   document.getElementById('f-user').addEventListener('change', function() {
     document.getElementById('f-email').value = this.value;
     updateClearBtn();
     reloadFiltered();
   });
-  ['f-time','f-email','f-site','f-source'].forEach(id => {
+  ['f-email','f-site','f-source'].forEach(id => {
     document.getElementById(id).addEventListener('change', () => {
-      // If email changed manually, deselect user dropdown
       if (id === 'f-email') document.getElementById('f-user').value = document.getElementById('f-email').value;
       updateClearBtn();
       reloadFiltered();
