@@ -107,6 +107,8 @@ services:
       VW_ORG_ID: ${VW_ORG_ID:-}
       DASHBOARD_ADMIN_USER: ${DASHBOARD_ADMIN_USER:-admin}
       DASHBOARD_ADMIN_PASS: ${DASHBOARD_ADMIN_PASS:-}
+      LOCKOUT_ALERT_ATTEMPTS: ${LOCKOUT_ALERT_ATTEMPTS:-5}
+      LOCKOUT_ALERT_WINDOW_MINUTES: ${LOCKOUT_ALERT_WINDOW_MINUTES:-15}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./data/dashboard:/app/data

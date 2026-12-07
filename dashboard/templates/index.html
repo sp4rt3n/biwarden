@@ -494,6 +494,15 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
           <option value="">All Sources</option>
           <option value="api">API</option>
           <option value="log">Log</option>
+          <option value="monitor">Monitor alert</option>
+        </select>
+
+        <select class="filter-select" id="f-category" title="Category">
+          <option value="">All Categories</option>
+        </select>
+
+        <select class="filter-select" id="f-event" title="Event type">
+          <option value="">All Event Types</option>
         </select>
 
         <button class="filter-clear hidden" id="f-clear" onclick="clearFilters()">
@@ -507,7 +516,9 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
             <tr>
               <th>Time</th>
               <th>Event</th>
+              <th>Category</th>
               <th>User</th>
+              <th>Target</th>
               <th>Email</th>
               <th>IP Address</th>
               <th>Site</th>
@@ -516,7 +527,7 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
           </thead>
           <tbody id="event-body">
             <tr>
-              <td colspan="7" class="empty">
+              <td colspan="9" class="empty">
                 <svg width="40" height="40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"
                     d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
@@ -551,6 +562,8 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
       email:  document.getElementById('f-email').value,
       site:   document.getElementById('f-site').value,
       source: document.getElementById('f-source').value,
+      category: document.getElementById('f-category').value,
+      event: document.getElementById('f-event').value,
     };
   }
 
@@ -566,6 +579,8 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
     if (f.email)  p.set('email',  f.email);
     if (f.site)   p.set('site',   f.site);
     if (f.source) p.set('source', f.source);
+    if (f.category) p.set('category', f.category);
+    if (f.event) p.set('event', f.event);
     if (extra) Object.entries(extra).forEach(([k,v]) => p.set(k, v));
     return p.toString() ? '?' + p.toString() : '';
   }
@@ -573,7 +588,7 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
   function isFiltered() {
     const f = getFilters();
     const dateOk = f.time === 'date' ? !!document.getElementById('f-date').value : true;
-    return (f.time !== 'all' && dateOk) || f.email || f.site || f.source;
+    return (f.time !== 'all' && dateOk) || f.email || f.site || f.source || f.category || f.event;
   }
 
   function updateClearBtn() {
@@ -581,7 +596,7 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
     if (isFiltered()) btn.classList.remove('hidden');
     else              btn.classList.add('hidden');
     // Highlight active filter selects
-    ['f-time','f-email','f-site','f-source'].forEach(id => {
+    ['f-time','f-email','f-site','f-source','f-category','f-event'].forEach(id => {
       const el = document.getElementById(id);
       const active = el.value && el.value !== 'all';
       el.classList.toggle('filter-active', active);
@@ -596,6 +611,8 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
     document.getElementById('f-email').value  = '';
     document.getElementById('f-site').value   = '';
     document.getElementById('f-source').value = '';
+    document.getElementById('f-category').value = '';
+    document.getElementById('f-event').value = '';
     updateClearBtn();
     reloadFiltered();
   }
@@ -627,7 +644,7 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
     updateClearBtn();
     reloadFiltered();
   });
-  ['f-email','f-site','f-source'].forEach(id => {
+  ['f-email','f-site','f-source','f-category','f-event'].forEach(id => {
     document.getElementById(id).addEventListener('change', () => {
       if (id === 'f-email') document.getElementById('f-user').value = document.getElementById('f-email').value;
       updateClearBtn();
@@ -641,6 +658,8 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
       const userSel  = document.getElementById('f-user');
       const emailSel = document.getElementById('f-email');
       const siteSel  = document.getElementById('f-site');
+      const categorySel = document.getElementById('f-category');
+      const eventSel = document.getElementById('f-event');
 
       // Users (name shown, email as value for both dropdowns)
       data.users.forEach(u => {
@@ -654,6 +673,8 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
       data.sites.forEach(s => {
         siteSel.appendChild(new Option(s, s));
       });
+      data.categories.forEach(c => categorySel.appendChild(new Option(c, c)));
+      data.event_types.forEach(e => eventSel.appendChild(new Option(e.label + ' (' + e.code + ')', e.code)));
     }).catch(() => {});
   }
 
@@ -679,6 +700,7 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
     if (flash) tr.classList.add('new-row');
     const user  = esc(ev.user_name  || '—');
     const email = esc(ev.user_email || '—');
+    const target = esc(ev.target_name || ev.target_email || '—');
     const ip    = ev.ip_address
       ? `<span class="ip-chip">${esc(ev.ip_address)}</span>`
       : '—';
@@ -687,11 +709,15 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
       : '—';
     const src   = ev.source === 'api'
       ? '<span class="source-api">API</span>'
+      : ev.source === 'monitor'
+      ? '<span class="source-log">Alert</span>'
       : '<span class="source-log">Log</span>';
     tr.innerHTML = `
       <td style="color:var(--muted);font-size:12px">${esc(ev.timestamp)}</td>
       <td><span class="badge ${esc(ev.badge)}">${esc(ev.event_type)}</span></td>
+      <td style="color:var(--muted)">${esc(ev.category || 'Other')}</td>
       <td style="font-weight:500">${user}</td>
+      <td>${target}</td>
       <td style="color:var(--muted)">${email}</td>
       <td>${ip}</td>
       <td>${site}</td>
@@ -700,7 +726,7 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
   }
 
   function showEmpty(msg) {
-    tbody.innerHTML = `<tr><td colspan="7" class="empty">
+    tbody.innerHTML = `<tr><td colspan="9" class="empty">
       <svg width="40" height="40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"
           d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
@@ -768,6 +794,8 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
     if (f.email)  p.set('email',  f.email);
     if (f.site)   p.set('site',   f.site);
     if (f.source) p.set('source', f.source);
+    if (f.category) p.set('category', f.category);
+    if (f.event) p.set('event', f.event);
     const qs = p.toString();
     document.getElementById('pdf-btn').href = PDF_BASE + (qs ? '?' + qs : '');
   }
