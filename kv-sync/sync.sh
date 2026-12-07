@@ -16,10 +16,23 @@ push_kv() {
 wait_for_url() {
     CONTAINER="$1"
     echo "[kv-sync] Waiting for tunnel URL from $CONTAINER..." >&2
+    # Uses DOCKER_HOST (set by docker-compose to the socket-proxy TCP address).
+    # Falls back to the raw unix socket only when DOCKER_HOST is not set,
+    # so local dev without the proxy still works.
+    if [ -n "$DOCKER_HOST" ]; then
+        DOCKER_API="${DOCKER_HOST#tcp://}"
+        LOGS_URL="http://${DOCKER_API}/containers/${CONTAINER}/logs?stdout=1&stderr=1&follow=0"
+    else
+        LOGS_URL="http://localhost/containers/${CONTAINER}/logs?stdout=1&stderr=1&follow=0"
+    fi
     for i in $(seq 1 90); do
-        URL=$(curl -sf --unix-socket /var/run/docker.sock \
-            "http://localhost/containers/${CONTAINER}/logs?stdout=1&stderr=1&follow=0" \
-            2>/dev/null | grep -ao 'https://[a-zA-Z0-9.-]*\.trycloudflare\.com' | tail -1)
+        if [ -n "$DOCKER_HOST" ]; then
+            URL=$(curl -sf "$LOGS_URL" \
+                2>/dev/null | grep -ao 'https://[a-zA-Z0-9.-]*\.trycloudflare\.com' | tail -1)
+        else
+            URL=$(curl -sf --unix-socket /var/run/docker.sock "$LOGS_URL" \
+                2>/dev/null | grep -ao 'https://[a-zA-Z0-9.-]*\.trycloudflare\.com' | tail -1)
+        fi
         if [ -n "$URL" ]; then
             echo "$URL"
             return 0

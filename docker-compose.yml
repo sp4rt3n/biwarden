@@ -8,6 +8,7 @@ services:
     environment:
       DOMAIN: "http://localhost:8080"
       SIGNUPS_ALLOWED: "true"
+      # For local-only dev use only — never expose this port publicly
       ADMIN_TOKEN: "localtest123"
       WEBSOCKET_ENABLED: "true"
       LOG_LEVEL: "debug"

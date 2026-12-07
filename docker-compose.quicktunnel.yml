@@ -10,7 +10,8 @@ services:
       SIGNUPS_ALLOWED: "false"
       INVITATIONS_ALLOWED: "true"
       INVITATION_ORG_NAME: ${INVITATION_ORG_NAME:-Lotus IT}
-      ADMIN_TOKEN: ${ADMIN_TOKEN:-changeme}
+      # ADMIN_TOKEN must be set in .env.quick — no insecure default
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
       WEBSOCKET_ENABLED: "true"
       LOG_LEVEL: "info"
       SHOW_PASSWORD_HINT: "false"
@@ -76,6 +77,20 @@ services:
     depends_on:
       - mailhog
 
+  # Restricts Docker socket access — only container log reads are allowed.
+  # kv-sync and dashboard talk to this proxy instead of the raw socket.
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.3.0
+    container_name: vw_socket_proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1   # allow /containers/* (needed for logs)
+      POST: 0         # block all POST/DELETE actions
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - socket_proxy_net
+
   kv-sync:
     build: ./kv-sync
     container_name: vw_kv_sync
@@ -84,21 +99,25 @@ services:
       CF_ACCOUNT_ID: ${CF_ACCOUNT_ID:-}
       CF_KV_NAMESPACE_ID: ${CF_KV_NAMESPACE_ID:-}
       CF_API_TOKEN: ${CF_API_TOKEN:-}
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
+      # kv-sync reads container logs via the restricted socket proxy
+      DOCKER_HOST: tcp://socket-proxy:2375
     networks:
       - vault_quick_net
+      - socket_proxy_net
     depends_on:
       - cloudflared
       - cloudflared-monitor
       - cloudflared-mail
+      - socket-proxy
 
   dashboard:
     build: ./dashboard
     container_name: vw_dashboard
     restart: unless-stopped
+    # Port bound to loopback only — the tunnel is the public entry point.
+    # Remove this binding entirely if you don't need local access.
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     environment:
       VW_URL: "http://vaultwarden:80"
       VW_CONTAINER: "vw_quick"
@@ -109,15 +128,22 @@ services:
       DASHBOARD_ADMIN_PASS: ${DASHBOARD_ADMIN_PASS:-}
       LOCKOUT_ALERT_ATTEMPTS: ${LOCKOUT_ALERT_ATTEMPTS:-5}
       LOCKOUT_ALERT_WINDOW_MINUTES: ${LOCKOUT_ALERT_WINDOW_MINUTES:-15}
+      # dashboard reads container logs via the restricted socket proxy
+      DOCKER_HOST: tcp://socket-proxy:2375
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
       - ./data/dashboard:/app/data
       - ./data/dev:/vw-data:ro
     networks:
       - vault_quick_net
+      - socket_proxy_net
     depends_on:
       - vaultwarden
+      - socket-proxy
 
 networks:
   vault_quick_net:
     driver: bridge
+  # Isolated network for socket proxy — only kv-sync and dashboard join it.
+  socket_proxy_net:
+    driver: bridge
+    internal: true
