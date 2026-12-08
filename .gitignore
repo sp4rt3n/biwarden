@@ -9,9 +9,6 @@ data/
 # Logs
 logs/
 
-# Wrangler local cache
-worker/.wrangler/
-
 # Python cache
 __pycache__/
 *.pyc

@@ -1,12 +1,26 @@
 version: '3.8'
 
+# ============================================================================
+#  Vaultwarden + Monitoring Dashboard behind a NAMED Cloudflare Tunnel.
+#
+#  The public hostname(s) (e.g. vault.lotustechnologies.lk) are configured by
+#  your DevOps engineer in the Cloudflare Zero Trust dashboard against the
+#  tunnel whose token is set as CLOUDFLARE_TUNNEL_TOKEN in .env.quick.
+#
+#  Route targets to set in the dashboard (all reachable on this docker network):
+#    <vault hostname>    ->  http://nginx:80
+#    <monitor hostname>  ->  http://dashboard:5000      (or /monitor/ via nginx)
+#    <mail hostname>     ->  http://mailhog:8025        (optional, internal use)
+# ============================================================================
+
 services:
   vaultwarden:
     image: vaultwarden/server:latest
     container_name: vw_quick
     restart: unless-stopped
     environment:
-      DOMAIN: ${DOMAIN:-http://localhost}
+      # Public domain served by the tunnel — must match the dashboard hostname
+      DOMAIN: ${DOMAIN}
       SIGNUPS_ALLOWED: "false"
       INVITATIONS_ALLOWED: "true"
       INVITATION_ORG_NAME: ${INVITATION_ORG_NAME:-Lotus IT}
@@ -40,11 +54,15 @@ services:
       - vaultwarden
       - dashboard
 
+  # Single NAMED Cloudflare Tunnel. Routes are managed in the Cloudflare
+  # Zero Trust dashboard; this container only needs the tunnel token.
   cloudflared:
     image: cloudflare/cloudflared:latest
-    container_name: cloudflared_quick
+    container_name: cloudflared_tunnel
     restart: unless-stopped
-    command: tunnel --no-autoupdate --url http://nginx:80
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
     networks:
       - vault_quick_net
     depends_on:
@@ -57,28 +75,8 @@ services:
     networks:
       - vault_quick_net
 
-  cloudflared-monitor:
-    image: cloudflare/cloudflared:latest
-    container_name: cloudflared_monitor
-    restart: unless-stopped
-    command: tunnel --no-autoupdate --url http://dashboard:5000
-    networks:
-      - vault_quick_net
-    depends_on:
-      - dashboard
-
-  cloudflared-mail:
-    image: cloudflare/cloudflared:latest
-    container_name: cloudflared_mail
-    restart: unless-stopped
-    command: tunnel --no-autoupdate --url http://mailhog:8025
-    networks:
-      - vault_quick_net
-    depends_on:
-      - mailhog
-
   # Restricts Docker socket access — only container log reads are allowed.
-  # kv-sync and dashboard talk to this proxy instead of the raw socket.
+  # The dashboard reads Vaultwarden's logs through this proxy, never the raw socket.
   socket-proxy:
     image: tecnativa/docker-socket-proxy:0.3.0
     container_name: vw_socket_proxy
@@ -90,25 +88,6 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
       - socket_proxy_net
-
-  kv-sync:
-    build: ./kv-sync
-    container_name: vw_kv_sync
-    restart: on-failure
-    environment:
-      CF_ACCOUNT_ID: ${CF_ACCOUNT_ID:-}
-      CF_KV_NAMESPACE_ID: ${CF_KV_NAMESPACE_ID:-}
-      CF_API_TOKEN: ${CF_API_TOKEN:-}
-      # kv-sync reads container logs via the restricted socket proxy
-      DOCKER_HOST: tcp://socket-proxy:2375
-    networks:
-      - vault_quick_net
-      - socket_proxy_net
-    depends_on:
-      - cloudflared
-      - cloudflared-monitor
-      - cloudflared-mail
-      - socket-proxy
 
   dashboard:
     build: ./dashboard
@@ -143,7 +122,7 @@ services:
 networks:
   vault_quick_net:
     driver: bridge
-  # Isolated network for socket proxy — only kv-sync and dashboard join it.
+  # Isolated network for the socket proxy — only the dashboard joins it.
   socket_proxy_net:
     driver: bridge
     internal: true

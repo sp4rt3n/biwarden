@@ -1,7 +1,7 @@
 #!/bin/bash
 # Nightly restart — stops and restarts all services, preserves all data/logs.
 # Safe to run from cron on any server: uses the script's own directory.
-# KV is updated automatically by the kv-sync container on startup.
+# The named Cloudflare tunnel reconnects automatically on startup.
 
 # Resolve the directory this script lives in (works from any working directory / cron)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,7 +31,7 @@ fi
 # --- Backup container logs before stopping ---
 echo "[$(stamp)] Backing up container logs..." | tee -a "$LOGFILE"
 DATE=$(datestamp)
-for CONTAINER in vw_quick vw_nginx vw_dashboard vw_kv_sync vw_mailhog cloudflared_quick cloudflared_monitor cloudflared_mail; do
+for CONTAINER in vw_quick vw_nginx vw_dashboard vw_mailhog vw_socket_proxy cloudflared_tunnel; do
   OUTFILE="$LOGS_BACKUP_DIR/${CONTAINER}_${DATE}.log"
   docker logs "$CONTAINER" >> "$OUTFILE" 2>&1 && \
     echo "[$(stamp)]   Saved $CONTAINER → $OUTFILE" >> "$LOGFILE" || \
@@ -51,4 +51,4 @@ echo "[$(stamp)] Starting containers..." | tee -a "$LOGFILE"
 docker compose -f "$SCRIPT_DIR/docker-compose.quicktunnel.yml" \
   --env-file "$SCRIPT_DIR/.env.quick" up -d >> "$LOGFILE" 2>&1
 
-echo "[$(stamp)] Restart complete — kv-sync will update Cloudflare KV automatically." | tee -a "$LOGFILE"
+echo "[$(stamp)] Restart complete — named Cloudflare tunnel reconnects automatically." | tee -a "$LOGFILE"
