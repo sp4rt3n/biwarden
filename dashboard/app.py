@@ -72,73 +72,110 @@ def inject_session_user():
 # Vaultwarden's supported audit-event codes. Unknown future codes are retained
 # and shown as "Vaultwarden event <code>" rather than silently dropped.
 EVENT_MAP = {
-    1000: ("Logged in", "success", "Authentication"),
-    1001: ("Changed master password", "warning", "Security"),
-    1002: ("Enabled 2FA", "info", "Security"),
-    1003: ("Disabled 2FA", "danger", "Security"),
-    1004: ("Recovered 2FA", "warning", "Security"),
-    1005: ("Failed login", "danger", "Authentication"),
-    1006: ("Failed 2FA login", "danger", "Authentication"),
-    1007: ("Exported vault", "danger", "Security"),
-    1010: ("Requested device approval", "warning", "Security"),
-    1100: ("Created item", "info", "Vault data"),
-    1101: ("Updated item", "info", "Vault data"),
-    1102: ("Deleted item", "danger", "Vault data"),
-    1103: ("Created attachment", "info", "Vault data"),
-    1104: ("Deleted attachment", "warning", "Vault data"),
-    1105: ("Shared item", "info", "Vault data"),
-    1106: ("Updated item collections", "info", "Vault data"),
-    1107: ("Viewed item", "warning", "Credential access"),
-    1108: ("Revealed password", "warning", "Credential access"),
-    1109: ("Revealed hidden field", "warning", "Credential access"),
-    1110: ("Revealed card CVV", "warning", "Credential access"),
-    1111: ("Copied password", "warning", "Credential access"),
-    1112: ("Copied hidden field", "warning", "Credential access"),
-    1113: ("Copied card CVV", "warning", "Credential access"),
-    1114: ("Autofilled credential", "warning", "Credential access"),
-    1115: ("Soft-deleted item", "warning", "Vault data"),
-    1116: ("Restored item", "info", "Vault data"),
-    1117: ("Revealed card number", "warning", "Credential access"),
-    1133: ("Released HTTP authentication", "warning", "Credential access"),
-    1300: ("Created collection", "info", "Organization"),
-    1301: ("Updated collection", "info", "Organization"),
-    1302: ("Deleted collection", "danger", "Organization"),
-    1400: ("Created group", "info", "Organization"),
-    1401: ("Updated group", "info", "Organization"),
-    1402: ("Deleted group", "danger", "Organization"),
-    1500: ("Invited organization user", "info", "Administration"),
-    1501: ("Confirmed organization user", "success", "Administration"),
-    1502: ("Updated organization user", "warning", "Administration"),
-    1503: ("Removed organization user", "danger", "Administration"),
-    1504: ("Updated user groups", "warning", "Administration"),
-    1505: ("Unlinked SSO user", "warning", "Administration"),
-    1506: ("Enrolled password reset", "warning", "Administration"),
-    1507: ("Withdrew password reset", "warning", "Administration"),
-    1508: ("Admin reset user password", "danger", "Administration"),
-    1511: ("Revoked organization user", "danger", "Administration"),
-    1512: ("Restored organization user", "info", "Administration"),
-    1513: ("Approved login request", "warning", "Administration"),
-    1514: ("Rejected login request", "warning", "Administration"),
-    1515: ("Deleted user and membership", "danger", "Administration"),
-    1516: ("Left organization", "warning", "Administration"),
-    1519: ("Admin reset user 2FA", "danger", "Administration"),
-    1520: ("Revoked user for 2FA noncompliance", "danger", "Administration"),
-    1521: ("Revoked user for organization noncompliance", "danger", "Administration"),
-    1522: ("Acknowledged security notification", "info", "Administration"),
-    1600: ("Updated organization", "info", "Organization"),
-    1601: ("Purged organization vault", "danger", "Organization"),
-    1602: ("Exported organization vault", "danger", "Organization"),
-    1700: ("Updated organization policy", "warning", "Organization"),
-    2500: ("Created text Send", "info", "Send"),
-    2502: ("Created password-protected text Send", "info", "Send"),
-    2503: ("Created file Send", "info", "Send"),
-    2505: ("Created password-protected file Send", "info", "Send"),
-    2506: ("Edited text Send", "info", "Send"),
-    2507: ("Edited file Send", "info", "Send"),
-    2508: ("Deleted text Send", "warning", "Send"),
-    2509: ("Deleted file Send", "warning", "Send"),
-    2510: ("Accessed text Send", "warning", "Send"),
-    2511: ("Accessed file Send", "warning", "Send"),
+    1000: ("Logged in",                          "success", "Authentication"),
+    1001: ("Changed master password",            "warning", "Security"),
+    1002: ("Enabled 2FA",                        "info",    "Security"),
+    1003: ("Disabled 2FA",                       "danger",  "Security"),
+    1004: ("Recovered 2FA",                      "warning", "Security"),
+    1005: ("Failed login",                       "danger",  "Authentication"),
+    1006: ("Failed 2FA login",                   "danger",  "Authentication"),
+    1007: ("Exported vault",                     "danger",  "Security"),
+    1010: ("Requested device approval",          "warning", "Security"),
+    1100: ("Created item",                       "info",    "Vault data"),
+    1101: ("Updated item",                       "info",    "Vault data"),
+    1102: ("Deleted item",                       "danger",  "Vault data"),
+    1103: ("Created attachment",                 "info",    "Vault data"),
+    1104: ("Deleted attachment",                 "warning", "Vault data"),
+    1105: ("Shared item",                        "info",    "Vault data"),
+    1106: ("Updated item collections",           "info",    "Vault data"),
+    1107: ("Viewed item",                        "warning", "Credential access"),
+    1108: ("Revealed password",                  "warning", "Credential access"),
+    1109: ("Revealed hidden field",              "warning", "Credential access"),
+    1110: ("Revealed card CVV",                  "warning", "Credential access"),
+    1111: ("Copied password",                    "warning", "Credential access"),
+    1112: ("Copied hidden field",                "warning", "Credential access"),
+    1113: ("Copied card CVV",                    "warning", "Credential access"),
+    1114: ("Autofilled credential",              "warning", "Credential access"),
+    1115: ("Soft-deleted item",                  "warning", "Vault data"),
+    1116: ("Restored item",                      "info",    "Vault data"),
+    1117: ("Revealed card number",               "warning", "Credential access"),
+    1133: ("Released HTTP authentication",       "warning", "Credential access"),
+    1300: ("Created collection",                 "info",    "Organization"),
+    1301: ("Updated collection",                 "info",    "Organization"),
+    1302: ("Deleted collection",                 "danger",  "Organization"),
+    1400: ("Created group",                      "info",    "Organization"),
+    1401: ("Updated group",                      "info",    "Organization"),
+    1402: ("Deleted group",                      "danger",  "Organization"),
+    1500: ("Invited organization user",          "info",    "Administration"),
+    1501: ("Confirmed organization user",        "success", "Administration"),
+    1502: ("Updated organization user",          "warning", "Administration"),
+    1503: ("Removed organization user",          "danger",  "Administration"),
+    1504: ("Updated user groups",                "warning", "Administration"),
+    1505: ("Unlinked SSO user",                  "warning", "Administration"),
+    1506: ("Enrolled password reset",            "warning", "Administration"),
+    1507: ("Withdrew password reset",            "warning", "Administration"),
+    1508: ("Admin reset user password",          "danger",  "Administration"),
+    1511: ("Revoked organization user",          "danger",  "Administration"),
+    1512: ("Restored organization user",         "info",    "Administration"),
+    1513: ("Approved login request",             "warning", "Administration"),
+    1514: ("Rejected login request",             "warning", "Administration"),
+    1515: ("Deleted user and membership",        "danger",  "Administration"),
+    1516: ("Left organization",                  "warning", "Administration"),
+    1519: ("Admin reset user 2FA",               "danger",  "Administration"),
+    1520: ("Revoked user for 2FA noncompliance", "danger",  "Administration"),
+    1521: ("Revoked user for org noncompliance", "danger",  "Administration"),
+    1522: ("Acknowledged security notification", "info",    "Administration"),
+    1600: ("Updated organization",               "info",    "Organization"),
+    1601: ("Purged organization vault",          "danger",  "Organization"),
+    1602: ("Exported organization vault",        "danger",  "Organization"),
+    1700: ("Updated organization policy",        "warning", "Organization"),
+    2500: ("Created text Send",                  "info",    "Send"),
+    2502: ("Created password-protected text Send","info",   "Send"),
+    2503: ("Created file Send",                  "info",    "Send"),
+    2505: ("Created password-protected file Send","info",   "Send"),
+    2506: ("Edited text Send",                   "info",    "Send"),
+    2507: ("Edited file Send",                   "info",    "Send"),
+    2508: ("Deleted text Send",                  "warning", "Send"),
+    2509: ("Deleted file Send",                  "warning", "Send"),
+    2510: ("Accessed text Send",                 "warning", "Send"),
+    2511: ("Accessed file Send",                 "warning", "Send"),
+}
+
+# Bitwarden/Vaultwarden device type integers → readable labels
+DEVICE_MAP = {
+    0:  "Android",
+    1:  "iOS",
+    2:  "Chrome Extension",
+    3:  "Opera Extension",
+    4:  "Firefox Extension",
+    5:  "Yandex Extension",
+    6:  "IE Extension",
+    7:  "Browser Extension",
+    8:  "macOS App",
+    9:  "Windows App",
+    10: "Linux App",
+    11: "CLI",
+    12: "Firefox Extension",
+    14: "Android (Amazon)",
+    15: "Windows UWP",
+    16: "Safari Extension",
+    17: "Vivaldi Extension",
+    18: "Opera Mini",
+    19: "Opera Extension",
+    20: "API",
+    21: "Edge Extension",
+    22: "Desktop App",
+    23: "Android F-Droid",
+    24: "Safari Extension",
+    25: "Safari Extension",
+}
+
+# Cipher vault item types (atype column in ciphers table)
+CIPHER_TYPE_MAP = {
+    1: "Login",
+    2: "Secure Note",
+    3: "Card",
+    4: "Identity",
 }
 
 LOCKOUT_CODE = 9100
@@ -152,6 +189,10 @@ _icon_buffer    = deque(maxlen=500)
 _cipher_buffer  = deque(maxlen=200)
 _collect_times  = deque(maxlen=200)
 _last_user      = {"email": "", "name": "", "ip": "", "time": None}
+
+# Watermark: highest VW event_date (UTC) we have already imported.
+# Prevents re-importing history and ensures no event is ever skipped by LIMIT.
+_poll_watermark = {"utc": None}
 
 # ── Log patterns ──────────────────────────────────────────────────────────────
 
@@ -304,20 +345,23 @@ def init_db():
     c = sqlite3.connect(DB)
     c.execute("""
         CREATE TABLE IF NOT EXISTS events (
-            id         INTEGER PRIMARY KEY AUTOINCREMENT,
-            timestamp  TEXT NOT NULL,
-            event_type TEXT NOT NULL,
-            event_code INTEGER DEFAULT 0,
-            user_name  TEXT DEFAULT '',
-            user_email TEXT DEFAULT '',
-            ip_address TEXT DEFAULT '',
-            source     TEXT DEFAULT 'log',
-            badge      TEXT DEFAULT 'info',
-            site       TEXT DEFAULT '',
-            category   TEXT DEFAULT 'Other',
-            target_name TEXT DEFAULT '',
-            target_email TEXT DEFAULT '',
-            vault_event_uuid TEXT DEFAULT ''
+            id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp        TEXT NOT NULL,
+            event_type       TEXT NOT NULL,
+            event_code       INTEGER DEFAULT 0,
+            user_name        TEXT DEFAULT '',
+            user_email       TEXT DEFAULT '',
+            ip_address       TEXT DEFAULT '',
+            source           TEXT DEFAULT 'log',
+            badge            TEXT DEFAULT 'info',
+            site             TEXT DEFAULT '',
+            category         TEXT DEFAULT 'Other',
+            target_name      TEXT DEFAULT '',
+            target_email     TEXT DEFAULT '',
+            vault_event_uuid TEXT DEFAULT '',
+            device_type      TEXT DEFAULT '',
+            item_type        TEXT DEFAULT '',
+            item_uuid        TEXT DEFAULT ''
         )
     """)
     c.execute("""
@@ -326,22 +370,27 @@ def init_db():
             domain      TEXT NOT NULL
         )
     """)
+    # Idempotent migrations for older schema versions
     cols = [r[1] for r in c.execute("PRAGMA table_info(events)").fetchall()]
-    if "site" not in cols:
-        c.execute("ALTER TABLE events ADD COLUMN site TEXT DEFAULT ''")
-    if "category" not in cols:
-        c.execute("ALTER TABLE events ADD COLUMN category TEXT DEFAULT 'Other'")
-    if "target_name" not in cols:
-        c.execute("ALTER TABLE events ADD COLUMN target_name TEXT DEFAULT ''")
-    if "target_email" not in cols:
-        c.execute("ALTER TABLE events ADD COLUMN target_email TEXT DEFAULT ''")
-    if "vault_event_uuid" not in cols:
-        c.execute("ALTER TABLE events ADD COLUMN vault_event_uuid TEXT DEFAULT ''")
+    for col, defval in [
+        ("site",             "''"),
+        ("category",         "'Other'"),
+        ("target_name",      "''"),
+        ("target_email",     "''"),
+        ("vault_event_uuid", "''"),
+        ("device_type",      "''"),
+        ("item_type",        "''"),
+        ("item_uuid",        "''"),
+    ]:
+        if col not in cols:
+            c.execute(f"ALTER TABLE events ADD COLUMN {col} TEXT DEFAULT {defval}")
+
     c.execute("CREATE INDEX IF NOT EXISTS idx_events_filters ON events(timestamp, category, event_code, user_email)")
     c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_events_vault_uuid "
               "ON events(vault_event_uuid) WHERE vault_event_uuid != ''")
-    # Correct labels written by earlier dashboard versions whose event-code map
-    # predated the current Vaultwarden audit enum.
+    c.execute("CREATE INDEX IF NOT EXISTS idx_events_item ON events(item_type, item_uuid)")
+
+    # Correct labels written by earlier dashboard versions
     c.execute("UPDATE events SET event_code=1005, category='Authentication' "
               "WHERE source='log' AND event_type='Failed login' AND event_code=1007")
     for code, (label, badge, category) in EVENT_MAP.items():
@@ -382,60 +431,67 @@ def event_info(code):
     return EVENT_MAP.get(code, (f"Vaultwarden event {code}", "info", "Other"))
 
 def insert_event(ts, etype, code, badge, name='', email='', ip='', source='log', site='',
-                 category='Other', target_name='', target_email='', vault_event_uuid=''):
+                 category='Other', target_name='', target_email='', vault_event_uuid='',
+                 device_type='', item_type='', item_uuid=''):
+    inserted = False
     c = sqlite3.connect(DB)
     if vault_event_uuid:
         exists = c.execute(
-            "SELECT id, site, user_name, ip_address, source, vault_event_uuid FROM events WHERE vault_event_uuid=?",
+            "SELECT id, site, user_name, ip_address, source, vault_event_uuid,"
+            "       device_type, item_type, item_uuid"
+            " FROM events WHERE vault_event_uuid=?",
             (vault_event_uuid,)
         ).fetchone()
         if not exists:
-            # Adopt records inserted by a previous dashboard version, which did
-            # not store Vaultwarden's stable event UUID, instead of duplicating them.
+            # Adopt records inserted by an earlier version without vault_event_uuid
             exists = c.execute(
-                "SELECT id, site, user_name, ip_address, source, vault_event_uuid FROM events"
+                "SELECT id, site, user_name, ip_address, source, vault_event_uuid,"
+                "       device_type, item_type, item_uuid"
+                " FROM events"
                 " WHERE timestamp=? AND event_code=? AND user_email=?",
                 (ts, code, email)
             ).fetchone()
     else:
         exists = c.execute(
-            "SELECT id, site, user_name, ip_address, source, vault_event_uuid FROM events"
+            "SELECT id, site, user_name, ip_address, source, vault_event_uuid,"
+            "       device_type, item_type, item_uuid"
+            " FROM events"
             " WHERE timestamp=? AND event_code=? AND user_email=?",
             (ts, code, email)
         ).fetchone()
+
     if not exists:
         c.execute(
             "INSERT INTO events"
             "(timestamp,event_type,event_code,user_name,user_email,ip_address,source,badge,site,"
-            " category,target_name,target_email,vault_event_uuid) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " category,target_name,target_email,vault_event_uuid,device_type,item_type,item_uuid)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (ts, etype, code, name, email, ip, source, badge, site,
-             category, target_name, target_email, vault_event_uuid)
+             category, target_name, target_email, vault_event_uuid,
+             device_type, item_type, item_uuid)
         )
         c.commit()
-        print(f"[EVENT] {ts} | {etype} | {email or '-'} | {site or '-'}", flush=True)
+        print(f"[EVENT] {ts} | {etype} | {email or '-'} | {item_type or '-'} | {site or '-'}", flush=True)
         inserted = True
     else:
-        eid, ex_site, ex_name, ex_ip, ex_source, ex_event_uuid = exists
-        changed = False
-        if site and not ex_site:
-            c.execute("UPDATE events SET site=? WHERE id=?", (site, eid))
-            changed = True
-        if name and not ex_name:
-            c.execute("UPDATE events SET user_name=? WHERE id=?", (name, eid))
-            changed = True
-        if ip and not ex_ip:
-            c.execute("UPDATE events SET ip_address=? WHERE id=?", (ip, eid))
-            changed = True
-        if source == 'api' and ex_source != 'api':
-            c.execute("UPDATE events SET source=? WHERE id=?", ('api', eid))
-            changed = True
-        if vault_event_uuid and not ex_event_uuid:
-            c.execute("UPDATE events SET vault_event_uuid=? WHERE id=?", (vault_event_uuid, eid))
-            changed = True
-        if changed:
+        eid = exists[0]
+        updates = []
+        vals = []
+        if site        and not exists[1]: updates.append("site=?");        vals.append(site)
+        if name        and not exists[2]: updates.append("user_name=?");   vals.append(name)
+        if ip          and not exists[3]: updates.append("ip_address=?");  vals.append(ip)
+        if source == 'api' and exists[4] != 'api':
+            updates.append("source=?"); vals.append('api')
+        if vault_event_uuid and not exists[5]:
+            updates.append("vault_event_uuid=?"); vals.append(vault_event_uuid)
+        if device_type and not exists[6]: updates.append("device_type=?"); vals.append(device_type)
+        if item_type   and not exists[7]: updates.append("item_type=?");   vals.append(item_type)
+        if item_uuid   and not exists[8]: updates.append("item_uuid=?");   vals.append(item_uuid)
+        if updates:
+            c.execute(f"UPDATE events SET {','.join(updates)} WHERE id=?", vals + [eid])
             c.commit()
     c.close()
-    return inserted if not exists else False
+    return inserted
 
 def maybe_add_lockout_alert(ts, email, ip):
     """Record a monitor alert for repeated failed logins; Vaultwarden itself does not lock accounts."""
@@ -617,8 +673,45 @@ def watch_docker_logs():
 
 # ── Vaultwarden DB poller ─────────────────────────────────────────────────────
 
+def _init_poll_watermark():
+    """
+    Set the watermark to the highest event_date we have already imported from the
+    VW DB, so the poller only fetches new events on startup.  Falls back to the
+    beginning of time if no previous API events exist (full history import).
+    """
+    try:
+        if not os.path.exists(VW_DB):
+            _poll_watermark["utc"] = "2000-01-01 00:00:00"
+            return
+        # Collect the vault_event_uuids we already have
+        our = sqlite3.connect(DB)
+        uuids = [r[0] for r in our.execute(
+            "SELECT vault_event_uuid FROM events WHERE source='api' AND vault_event_uuid != ''"
+        ).fetchall()]
+        our.close()
+
+        vw = sqlite3.connect(f"file:{VW_DB}?mode=ro", uri=True)
+        if uuids:
+            ph  = ','.join('?' * len(uuids))
+            row = vw.execute(
+                f"SELECT MAX(event_date) FROM event WHERE uuid IN ({ph})", uuids
+            ).fetchone()
+            if row and row[0]:
+                _poll_watermark["utc"] = row[0][:19]
+                vw.close()
+                print(f"[db-poll] Watermark initialized to {_poll_watermark['utc']}", flush=True)
+                return
+        vw.close()
+        _poll_watermark["utc"] = "2000-01-01 00:00:00"
+        print("[db-poll] No previous API events — importing full VW history", flush=True)
+    except Exception as e:
+        print(f"[db-poll] Watermark init error: {e}", flush=True)
+        _poll_watermark["utc"] = "2000-01-01 00:00:00"
+
+
 def poll_vw_db():
     import time
+    _init_poll_watermark()
     print("[db-poll] Starting Vaultwarden DB poller", flush=True)
     while True:
         time.sleep(5)
@@ -627,34 +720,89 @@ def poll_vw_db():
                 continue
             vw = sqlite3.connect(f"file:{VW_DB}?mode=ro", uri=True)
             vw.row_factory = sqlite3.Row
+            watermark = _poll_watermark["utc"] or "2000-01-01 00:00:00"
+
             rows = vw.execute("""
-                SELECT e.uuid, e.event_type, e.ip_address, e.event_date, e.cipher_uuid,
-                       actor.email AS actor_email, actor.name AS actor_name,
-                       target.email AS target_email, target.name AS target_name
+                SELECT e.uuid,
+                       e.event_type,
+                       e.ip_address,
+                       e.event_date,
+                       e.cipher_uuid,
+                       e.collection_uuid,
+                       e.group_uuid,
+                       e.org_user_uuid,
+                       e.device_type,
+                       actor.email  AS actor_email,
+                       actor.name   AS actor_name,
+                       target.email AS target_email,
+                       target.name  AS target_name,
+                       c.atype      AS cipher_atype
                 FROM event e
-                LEFT JOIN users actor ON actor.uuid = e.act_user_uuid
+                LEFT JOIN users actor  ON actor.uuid  = e.act_user_uuid
                 LEFT JOIN users target ON target.uuid = e.user_uuid
-                ORDER BY e.event_date DESC
-                LIMIT 200
-            """).fetchall()
+                LEFT JOIN ciphers c    ON c.uuid      = e.cipher_uuid
+                WHERE e.event_date > ?
+                ORDER BY e.event_date ASC
+                LIMIT 500
+            """, (watermark,)).fetchall()
             vw.close()
+
+            max_date = watermark
             for row in rows:
-                event_uuid  = row["uuid"] or ""
-                code        = row["event_type"]
-                event_utc   = (row["event_date"] or "")[:19].replace("T", " ")
-                ts          = utc_to_local(event_utc)
-                email       = row["actor_email"] or ""
-                name        = row["actor_name"] or email
-                target_email = row["target_email"] or ""
-                target_name  = row["target_name"] or target_email
-                ip          = row["ip_address"] or ""
-                cipher_uuid = row["cipher_uuid"] or ""
+                event_uuid   = row["uuid"]           or ""
+                code         = row["event_type"]
+                event_utc    = (row["event_date"]    or "")[:19].replace("T", " ")
+                ts           = utc_to_local(event_utc)
+                email        = row["actor_email"]    or ""
+                name         = row["actor_name"]     or email
+                target_email = row["target_email"]   or ""
+                target_name  = row["target_name"]    or target_email
+                ip           = row["ip_address"]     or ""
+                cipher_uuid  = row["cipher_uuid"]    or ""
+                coll_uuid    = row["collection_uuid"] or ""
+                group_uuid   = row["group_uuid"]     or ""
+                org_user_uuid= row["org_user_uuid"]  or ""
+                dev_int      = row["device_type"]
+                cipher_atype = row["cipher_atype"]
                 etype, badge, category = event_info(code)
 
+                # ── Device type ──
+                device_type = ""
+                if dev_int is not None:
+                    device_type = DEVICE_MAP.get(int(dev_int), f"Device {dev_int}")
+
+                # ── Object type + UUID ──
+                # Credential events (1100–1119)
+                if 1100 <= code <= 1119 and cipher_uuid:
+                    item_type = CIPHER_TYPE_MAP.get(int(cipher_atype), "Item") if cipher_atype is not None else "Item"
+                    item_uuid = cipher_uuid
+                # Collection events
+                elif code in (1300, 1301, 1302):
+                    item_type = "Collection"
+                    item_uuid = coll_uuid
+                # Group events
+                elif code in (1400, 1401, 1402):
+                    item_type = "Group"
+                    item_uuid = group_uuid
+                # Org membership events
+                elif 1500 <= code <= 1525:
+                    item_type = "Member"
+                    item_uuid = org_user_uuid
+                # Org / policy events
+                elif code in (1600, 1601, 1602, 1700):
+                    item_type = "Organization"
+                    item_uuid = ""
+                else:
+                    item_type = ""
+                    item_uuid = ""
+
+                # ── Site / domain enrichment ──
+                # For all cipher events (CRUD + access): look up cached domain first.
+                # For access events only: also try log-correlation buffers.
                 site = ""
-                if code in (1107, 1108, 1109, 1110, 1111, 1112, 1113, 1114, 1117, 1133):
+                if cipher_uuid:
                     site = get_cipher_domain(cipher_uuid)
-                    if not site:
+                    if not site and code in (1107,1108,1109,1110,1111,1112,1113,1114,1117,1133):
                         log_cipher = find_cipher_for_utc(event_utc)
                         if log_cipher:
                             site = get_cipher_domain(log_cipher)
@@ -664,14 +812,18 @@ def poll_vw_db():
                             save_cipher_domain(cipher_uuid, site)
 
                 inserted = insert_event(
-                    ts, etype, code, badge, name=name, email=email, ip=ip, source="api", site=site,
+                    ts, etype, code, badge,
+                    name=name, email=email, ip=ip, source="api", site=site,
                     category=category, target_name=target_name, target_email=target_email,
-                    vault_event_uuid=event_uuid
+                    vault_event_uuid=event_uuid,
+                    device_type=device_type, item_type=item_type, item_uuid=item_uuid
                 )
                 if inserted and code in (1005, 1006):
                     maybe_add_lockout_alert(ts, email, ip)
 
-                if code in (1107, 1108, 1109, 1110, 1111, 1112, 1113, 1114, 1117, 1133):
+                # Remove log-only placeholder records for access events that now
+                # have a confirmed API record
+                if code in (1107,1108,1109,1110,1111,1112,1113,1114,1117,1133):
                     c = sqlite3.connect(DB)
                     c.execute(
                         "DELETE FROM events WHERE event_type='Vault activity (awaiting audit event)' "
@@ -682,6 +834,13 @@ def poll_vw_db():
                     )
                     c.commit()
                     c.close()
+
+                # Advance watermark
+                if event_utc and event_utc > max_date:
+                    max_date = event_utc
+
+            if rows:
+                _poll_watermark["utc"] = max_date
 
         except Exception as e:
             print(f"[db-poll] Error: {e}", flush=True)
@@ -701,12 +860,10 @@ def login():
         else:
             username = request.form.get("username", "").strip()
             password = request.form.get("password", "")
-            # Validate input lengths
             if not username or not password or len(username) > 64 or len(password) > 256:
                 error = "Invalid credentials."
             else:
                 user = get_auth_user(username)
-                # Always run bcrypt check to prevent timing-based username enumeration
                 dummy_hash = b"$2b$12$invalidhashfortimingnohintabc"
                 check_hash = user[2].encode() if user else dummy_hash
                 try:
@@ -719,7 +876,6 @@ def login():
                     session['user_id']  = user[0]
                     session['username'] = user[1]
                     session['role']     = user[3]
-                    # Update last_login
                     now = datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S")
                     c = sqlite3.connect(AUTH_DB)
                     c.execute("UPDATE auth_users SET last_login=? WHERE id=?", (now, user[0]))
@@ -727,7 +883,6 @@ def login():
                     c.close()
                     print(f"[AUTH] Login: {username} from {request.remote_addr}", flush=True)
                     next_url = request.args.get('next', '')
-                    # Guard against open redirect; default to dashboard root
                     if not next_url or not next_url.startswith('/') or next_url.startswith('//'):
                         next_url = url_for('index')
                     return redirect(next_url)
@@ -767,7 +922,7 @@ def admin_create_user():
 
     errors = []
     if not re.match(r'^[a-zA-Z0-9_]{3,32}$', username):
-        errors.append("Username: 3–32 characters, letters/numbers/underscore only.")
+        errors.append("Username: 3-32 characters, letters/numbers/underscore only.")
     if len(password) < 8:
         errors.append("Password must be at least 8 characters.")
     if role not in ('admin', 'viewer'):
@@ -784,7 +939,6 @@ def admin_create_user():
                                form_username=username,
                                form_role=role), 422
 
-    # Check username not taken
     if get_auth_user(username):
         users = list_auth_users()
         token = csrf_token()
@@ -823,7 +977,6 @@ def admin_delete_user(uid):
                                csrf_token=token,
                                errors=["You cannot delete your own account."]), 422
 
-    # Prevent deleting last admin
     c = sqlite3.connect(AUTH_DB)
     row = c.execute("SELECT role FROM auth_users WHERE id=?", (uid,)).fetchone()
     if row and row[0] == 'admin' and count_admins() <= 1:
@@ -882,13 +1035,15 @@ def index():
 @app.route("/api/events")
 @login_required
 def api_events():
-    since       = request.args.get("since", 0, type=int)
-    time_filter = request.args.get("time", "all").strip()
-    user_email  = request.args.get("email", "").strip()
-    site        = request.args.get("site", "").strip()
-    source      = request.args.get("source", "").strip()
-    category    = request.args.get("category", "").strip()
-    event_code  = request.args.get("event", type=int)
+    since       = request.args.get("since",     0,    type=int)
+    time_filter = request.args.get("time",       "all").strip()
+    user_email  = request.args.get("email",      "").strip()
+    site        = request.args.get("site",        "").strip()
+    source      = request.args.get("source",     "").strip()
+    category    = request.args.get("category",   "").strip()
+    event_code  = request.args.get("event",             type=int)
+    item_type   = request.args.get("item_type",  "").strip()
+    device      = request.args.get("device",     "").strip()
 
     conditions, params = [], []
 
@@ -898,15 +1053,15 @@ def api_events():
 
     if time_filter == "today":
         conditions.append("timestamp LIKE ?")
-        params.append(datetime.now().strftime("%Y-%m-%d") + "%")
+        params.append(datetime.now(TZ).strftime("%Y-%m-%d") + "%")
     elif time_filter == "7d":
         conditions.append("timestamp >= ?")
-        params.append((datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d"))
+        params.append((datetime.now(TZ) - timedelta(days=7)).strftime("%Y-%m-%d"))
     elif time_filter == "30d":
         conditions.append("timestamp >= ?")
-        params.append((datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d"))
+        params.append((datetime.now(TZ) - timedelta(days=30)).strftime("%Y-%m-%d"))
     elif time_filter.startswith("date:"):
-        specific_date = time_filter[5:10]  # YYYY-MM-DD
+        specific_date = time_filter[5:15]
         if specific_date:
             conditions.append("timestamp LIKE ?")
             params.append(specific_date + "%")
@@ -914,15 +1069,10 @@ def api_events():
     if user_email:
         conditions.append("user_email = ?")
         params.append(user_email)
-
     if site:
         conditions.append("site = ?")
         params.append(site)
-
-    if source in ("api", "log"):
-        conditions.append("source = ?")
-        params.append(source)
-    elif source == "monitor":
+    if source in ("api", "log", "monitor"):
         conditions.append("source = ?")
         params.append(source)
     if category:
@@ -931,9 +1081,15 @@ def api_events():
     if event_code is not None:
         conditions.append("event_code = ?")
         params.append(event_code)
+    if item_type:
+        conditions.append("item_type = ?")
+        params.append(item_type)
+    if device:
+        conditions.append("device_type = ?")
+        params.append(device)
 
     where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
-    limit = 100 if since else 200
+    limit = 100 if since else 500
 
     c = sqlite3.connect(DB)
     c.row_factory = sqlite3.Row
@@ -949,7 +1105,7 @@ def api_events():
 @app.route("/api/filter-options")
 @login_required
 def api_filter_options():
-    # Users from VW DB (not encrypted)
+    # Users from VW DB
     users = []
     if os.path.exists(VW_DB):
         try:
@@ -962,46 +1118,49 @@ def api_filter_options():
         except Exception as e:
             print(f"[filter-options] VW DB error: {e}", flush=True)
 
-    # Sites from events DB (distinct non-empty values)
-    sites = []
+    sites, categories, event_types, device_types, item_types = [], [], [], [], []
     try:
         c = sqlite3.connect(DB)
-        rows = c.execute(
-            "SELECT DISTINCT site FROM events WHERE site != '' ORDER BY site"
-        ).fetchall()
-        category_rows = c.execute(
-            "SELECT DISTINCT category FROM events WHERE category != '' ORDER BY category"
-        ).fetchall()
-        event_rows = c.execute(
-            "SELECT DISTINCT event_code, event_type FROM events ORDER BY event_type"
-        ).fetchall()
-        # Also grab sites from cipher_site table
-        cs_rows = c.execute(
-            "SELECT DISTINCT domain FROM cipher_site WHERE domain != '' ORDER BY domain"
-        ).fetchall()
+        site_rows     = c.execute("SELECT DISTINCT site       FROM events WHERE site        != '' ORDER BY site").fetchall()
+        cs_rows       = c.execute("SELECT DISTINCT domain     FROM cipher_site WHERE domain  != '' ORDER BY domain").fetchall()
+        cat_rows      = c.execute("SELECT DISTINCT category   FROM events WHERE category    != '' ORDER BY category").fetchall()
+        event_rows    = c.execute("SELECT DISTINCT event_code, event_type FROM events ORDER BY event_type").fetchall()
+        device_rows   = c.execute("SELECT DISTINCT device_type FROM events WHERE device_type != '' ORDER BY device_type").fetchall()
+        item_rows     = c.execute("SELECT DISTINCT item_type  FROM events WHERE item_type   != '' ORDER BY item_type").fetchall()
         c.close()
-        site_set = {r[0] for r in rows} | {r[0] for r in cs_rows}
-        sites = sorted(site_set)
-        categories = [r[0] for r in category_rows]
-        event_types = [{"code": r[0], "label": r[1]} for r in event_rows]
+
+        site_set   = {r[0] for r in site_rows} | {r[0] for r in cs_rows}
+        sites      = sorted(site_set)
+        categories = [r[0] for r in cat_rows]
+        event_types = [{"code": r[0], "label": r[1]} for r in event_rows
+                       if not (r[0] == 0 and r[1] in ("Synced vault", ""))]  # skip noise
+        device_types = [r[0] for r in device_rows]
+        item_types   = [r[0] for r in item_rows]
     except Exception as e:
         print(f"[filter-options] events DB error: {e}", flush=True)
-        categories, event_types = [], []
 
-    return jsonify({"users": users, "sites": sites, "categories": categories, "event_types": event_types})
+    return jsonify({
+        "users":        users,
+        "sites":        sites,
+        "categories":   categories,
+        "event_types":  event_types,
+        "device_types": device_types,
+        "item_types":   item_types,
+    })
 
 @app.route("/api/stats")
 @login_required
 def api_stats():
-    today = datetime.now().strftime("%Y-%m-%d")
+    today = datetime.now(TZ).strftime("%Y-%m-%d")
     c = sqlite3.connect(DB)
     def q(sql, *a): return c.execute(sql, a).fetchone()[0]
     stats = {
-        "logins_today":  q("SELECT COUNT(*) FROM events WHERE event_code=1000 AND timestamp LIKE ?", f"{today}%"),
-        "failed_today":  q("SELECT COUNT(*) FROM events WHERE event_code IN (1005,1006) AND timestamp LIKE ?", f"{today}%"),
-        "copies_today":  q("SELECT COUNT(*) FROM events WHERE event_code IN (1111,1112,1113,1114) AND timestamp LIKE ?", f"{today}%"),
-        "total_events":  q("SELECT COUNT(*) FROM events WHERE timestamp LIKE ?", f"{today}%"),
-        "total_all":     q("SELECT COUNT(*) FROM events"),
+        "logins_today":        q("SELECT COUNT(*) FROM events WHERE event_code=1000 AND timestamp LIKE ?", f"{today}%"),
+        "failed_today":        q("SELECT COUNT(*) FROM events WHERE event_code IN (1005,1006) AND timestamp LIKE ?", f"{today}%"),
+        "copies_today":        q("SELECT COUNT(*) FROM events WHERE event_code IN (1107,1108,1109,1110,1111,1112,1113,1114,1117,1133) AND timestamp LIKE ?", f"{today}%"),
+        "vault_changes_today": q("SELECT COUNT(*) FROM events WHERE event_code IN (1100,1101,1102,1103,1104,1105,1106,1115,1116,1300,1301,1302,1400,1401,1402) AND timestamp LIKE ?", f"{today}%"),
+        "total_events":        q("SELECT COUNT(*) FROM events WHERE timestamp LIKE ?", f"{today}%"),
+        "total_all":           q("SELECT COUNT(*) FROM events"),
     }
     c.close()
     return jsonify(stats)
@@ -1014,18 +1173,14 @@ def stream():
         import time
         while True:
             c = sqlite3.connect(DB)
+            c.row_factory = sqlite3.Row
             rows = c.execute(
                 "SELECT * FROM events WHERE id>? ORDER BY id ASC LIMIT 20", (last_id,)
             ).fetchall()
             c.close()
             for row in rows:
-                last_id = row[0]
-                d = dict(zip(
-                    ['id','timestamp','event_type','event_code',
-                     'user_name','user_email','ip_address','source','badge','site',
-                     'category','target_name','target_email','vault_event_uuid'], row
-                ))
-                yield f"data: {json.dumps(d)}\n\n"
+                last_id = row['id']
+                yield f"data: {json.dumps(dict(row))}\n\n"
             time.sleep(2)
     return Response(gen(), mimetype="text/event-stream",
                     headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
@@ -1036,152 +1191,141 @@ def report_pdf():
     from weasyprint import HTML as WHTML
     from collections import Counter, defaultdict
 
-    # ── Read filter params (same as /api/events) ──
-    time_filter = request.args.get("time", "all").strip()
-    user_email  = request.args.get("email", "").strip()
-    site_filter = request.args.get("site", "").strip()
-    source_filt = request.args.get("source", "").strip()
-    category_filter = request.args.get("category", "").strip()
-    event_code = request.args.get("event", type=int)
+    time_filter     = request.args.get("time",      "all").strip()
+    user_email      = request.args.get("email",     "").strip()
+    site_filter     = request.args.get("site",       "").strip()
+    source_filt     = request.args.get("source",    "").strip()
+    category_filter = request.args.get("category",  "").strip()
+    event_code      = request.args.get("event",             type=int)
+    item_type_filt  = request.args.get("item_type", "").strip()
+    device_filt     = request.args.get("device",    "").strip()
 
     conditions, params = [], []
     if time_filter == "today":
         conditions.append("timestamp LIKE ?")
-        params.append(datetime.now().strftime("%Y-%m-%d") + "%")
+        params.append(datetime.now(TZ).strftime("%Y-%m-%d") + "%")
     elif time_filter == "7d":
         conditions.append("timestamp >= ?")
-        params.append((datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d"))
+        params.append((datetime.now(TZ) - timedelta(days=7)).strftime("%Y-%m-%d"))
     elif time_filter == "30d":
         conditions.append("timestamp >= ?")
-        params.append((datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d"))
+        params.append((datetime.now(TZ) - timedelta(days=30)).strftime("%Y-%m-%d"))
     elif time_filter.startswith("date:"):
-        specific_date = time_filter[5:10]
+        specific_date = time_filter[5:15]
         if specific_date:
             conditions.append("timestamp LIKE ?")
             params.append(specific_date + "%")
     if user_email:
-        conditions.append("user_email = ?")
-        params.append(user_email)
+        conditions.append("user_email = ?");    params.append(user_email)
     if site_filter:
-        conditions.append("site = ?")
-        params.append(site_filter)
+        conditions.append("site = ?");          params.append(site_filter)
     if source_filt in ("api", "log", "monitor"):
-        conditions.append("source = ?")
-        params.append(source_filt)
+        conditions.append("source = ?");        params.append(source_filt)
     if category_filter:
-        conditions.append("category = ?")
-        params.append(category_filter)
+        conditions.append("category = ?");      params.append(category_filter)
     if event_code is not None:
-        conditions.append("event_code = ?")
-        params.append(event_code)
+        conditions.append("event_code = ?");    params.append(event_code)
+    if item_type_filt:
+        conditions.append("item_type = ?");     params.append(item_type_filt)
+    if device_filt:
+        conditions.append("device_type = ?");   params.append(device_filt)
 
     where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
 
-    # Build human-readable filter summary for the PDF header
     filter_labels = []
-    if time_filter == "today":       filter_labels.append("Today")
-    elif time_filter == "7d":        filter_labels.append("Last 7 Days")
-    elif time_filter == "30d":       filter_labels.append("Last 30 Days")
+    if time_filter == "today":           filter_labels.append("Today")
+    elif time_filter == "7d":            filter_labels.append("Last 7 Days")
+    elif time_filter == "30d":           filter_labels.append("Last 30 Days")
     elif time_filter.startswith("date:"): filter_labels.append("Date: " + time_filter[5:15])
-    if user_email:                   filter_labels.append(f"User: {user_email}")
-    if site_filter:                  filter_labels.append(f"Site: {site_filter}")
-    if source_filt:                  filter_labels.append(f"Source: {source_filt.upper()}")
-    if category_filter:              filter_labels.append(f"Category: {category_filter}")
-    if event_code is not None:       filter_labels.append(f"Event code: {event_code}")
+    if user_email:        filter_labels.append(f"User: {user_email}")
+    if site_filter:       filter_labels.append(f"Site: {site_filter}")
+    if source_filt:       filter_labels.append(f"Source: {source_filt.upper()}")
+    if category_filter:   filter_labels.append(f"Category: {category_filter}")
+    if event_code is not None: filter_labels.append(f"Event code: {event_code}")
+    if item_type_filt:    filter_labels.append(f"Object type: {item_type_filt}")
+    if device_filt:       filter_labels.append(f"Device: {device_filt}")
     filter_summary = ", ".join(filter_labels) if filter_labels else "All Events"
 
     today = datetime.now(TZ).strftime("%Y-%m-%d")
     c = sqlite3.connect(DB)
+    # Explicit column list keeps tuple indices stable for the report template
     events = c.execute(
         f"SELECT id, timestamp, event_type, event_code, badge, user_name,"
-        f"       user_email, ip_address, site, source"
+        f"       user_email, ip_address, site, source,"
+        f"       device_type, item_type, item_uuid, target_name, target_email"
         f" FROM events {where} ORDER BY timestamp DESC, id DESC",
         params
     ).fetchall()
 
     def q(sql, *a): return c.execute(sql, a).fetchone()[0]
     stats = {
-        "total_all":    q("SELECT COUNT(*) FROM events"),
-        "total_today":  q("SELECT COUNT(*) FROM events WHERE timestamp LIKE ?", f"{today}%"),
-        "logins_today": q("SELECT COUNT(*) FROM events WHERE event_code=1000 AND timestamp LIKE ?", f"{today}%"),
-        "failed_today": q("SELECT COUNT(*) FROM events WHERE event_code IN (1005,1006) AND timestamp LIKE ?", f"{today}%"),
-        "copies_today": q("SELECT COUNT(*) FROM events WHERE event_code IN (1111,1112,1113,1114) AND timestamp LIKE ?", f"{today}%"),
-        "unique_ips":   q("SELECT COUNT(DISTINCT ip_address) FROM events WHERE ip_address != ''"),
+        "total_all":           q("SELECT COUNT(*) FROM events"),
+        "total_today":         q("SELECT COUNT(*) FROM events WHERE timestamp LIKE ?", f"{today}%"),
+        "logins_today":        q("SELECT COUNT(*) FROM events WHERE event_code=1000 AND timestamp LIKE ?", f"{today}%"),
+        "failed_today":        q("SELECT COUNT(*) FROM events WHERE event_code IN (1005,1006) AND timestamp LIKE ?", f"{today}%"),
+        "copies_today":        q("SELECT COUNT(*) FROM events WHERE event_code IN (1107,1108,1109,1110,1111,1112,1113,1114,1117,1133) AND timestamp LIKE ?", f"{today}%"),
+        "vault_changes_today": q("SELECT COUNT(*) FROM events WHERE event_code IN (1100,1101,1102,1103,1104,1105,1106,1115,1116,1300,1301,1302,1400,1401,1402) AND timestamp LIKE ?", f"{today}%"),
+        "unique_ips":          q("SELECT COUNT(DISTINCT ip_address) FROM events WHERE ip_address != ''"),
     }
     c.close()
 
-    # ── Event type breakdown (top 8) ──
     type_counts = Counter(ev[2] for ev in events if ev[2])
-    total_ev = max(sum(type_counts.values()), 1)
-    color_map = {"Failed login": "red", "Logged in": "grn", "Logged out": "blu",
-                 "Copied password": "orn", "Autofilled": "orn", "Viewed password": "orn"}
+    total_ev    = max(sum(type_counts.values()), 1)
+    color_map   = {"Failed login": "red", "Logged in": "grn", "Copied password": "orn",
+                   "Autofilled credential": "orn", "Revealed password": "orn"}
     event_breakdown = []
     for label, count in type_counts.most_common(10):
         pct = round(count / total_ev * 100)
-        event_breakdown.append({
-            "label": label, "count": count, "pct": pct,
-            "color": color_map.get(label, "")
-        })
+        event_breakdown.append({"label": label, "count": count, "pct": pct,
+                                 "color": color_map.get(label, "")})
 
-    # ── Top IPs ──
-    ip_total   = Counter(ev[7] for ev in events if ev[7])
-    ip_fails   = Counter(ev[7] for ev in events if ev[7] and ev[2] in ("Failed login", "Failed 2FA login"))
-    top_ips = [
-        {"addr": ip, "total": cnt, "fails": ip_fails.get(ip, 0)}
-        for ip, cnt in ip_total.most_common(8)
-    ]
+    ip_total = Counter(ev[7] for ev in events if ev[7])
+    ip_fails = Counter(ev[7] for ev in events if ev[7] and ev[2] in ("Failed login", "Failed 2FA login"))
+    top_ips  = [{"addr": ip, "total": cnt, "fails": ip_fails.get(ip, 0)}
+                for ip, cnt in ip_total.most_common(8)]
 
-    # ── Suspicious activity detection ──
+    # ── Object-type breakdown ──
+    obj_counts = Counter(ev[11] for ev in events if ev[11])
+    obj_breakdown = [{"label": k, "count": v} for k, v in obj_counts.most_common(10)]
+
+    # ── Device breakdown ──
+    dev_counts = Counter(ev[10] for ev in events if ev[10])
+    dev_breakdown = [{"label": k, "count": v} for k, v in dev_counts.most_common(10)]
+
+    # ── Suspicious activity ──
     suspicious = []
-
-    # 1. Brute-force: IP with ≥3 failed logins
     for ip, cnt in ip_fails.most_common():
         if cnt >= 3:
             suspicious.append({
                 "title": f"Brute-force attempt from {ip}",
-                "description": f"{cnt} failed login attempts from this IP address. "
-                               "This may indicate a credential stuffing or brute-force attack. "
-                               "Consider blocking this IP at the firewall."
+                "description": f"{cnt} failed login attempts. Consider blocking this IP at the firewall."
             })
-
-    # 2. 2FA disabled
     twofa_off = [ev for ev in events if ev[2] == "Disabled 2FA"]
     if twofa_off:
-        users = ", ".join(set(ev[5] or "unknown" for ev in twofa_off[:3]))
+        users_str = ", ".join(set(ev[6] or "unknown" for ev in twofa_off[:3]))
         suspicious.append({
             "title": f"Two-Factor Authentication disabled ({len(twofa_off)} time{'s' if len(twofa_off)>1 else ''})",
-            "description": f"User(s): {users}. Disabling 2FA significantly weakens account security. "
-                           "Verify this was intentional and consider enforcing 2FA via policy."
+            "description": f"User(s): {users_str}. Disabling 2FA weakens account security."
         })
-
-    # 3. Mass credential copies (>10 in a day)
-    daily_copies = Counter(ev[1][:10] for ev in events
-                           if ev[3] in (1111,1112,1113,1114))
+    daily_copies = Counter(ev[1][:10] for ev in events if ev[3] in (1107,1108,1109,1110,1111,1112,1113,1114,1117,1133))
     for day, cnt in daily_copies.items():
         if cnt > 10:
             suspicious.append({
                 "title": f"High credential access volume on {day}",
-                "description": f"{cnt} credential copy/view events on this date. "
-                               "Unusually high access may indicate data exfiltration or a compromised session."
+                "description": f"{cnt} credential access events. Possible data exfiltration."
             })
-
-    # 4. Items deleted
-    deletions = [ev for ev in events if ev[2] in ("Deleted item", "Deleted attachment", "Deleted collection")]
+    deletions = [ev for ev in events if ev[2] in ("Deleted item","Deleted attachment","Deleted collection","Deleted group")]
     if len(deletions) > 5:
         suspicious.append({
-            "title": f"Multiple deletions detected ({len(deletions)} items)",
-            "description": "A high number of delete operations were recorded. "
-                           "Review these events to ensure no data was maliciously removed."
+            "title": f"Multiple deletions detected ({len(deletions)} objects)",
+            "description": "Review these events to ensure no data was maliciously removed."
         })
-
-    # 5. Failed logins with no corresponding success (pure fail run)
-    total_fails = ip_fails.total() if hasattr(ip_fails, 'total') else sum(ip_fails.values())
+    total_fails   = sum(ip_fails.values())
     total_success = sum(1 for ev in events if ev[2] == "Logged in")
     if total_fails > 0 and total_success == 0:
         suspicious.append({
             "title": "No successful logins recorded",
-            "description": f"{total_fails} failed login attempt(s) with zero successful logins. "
-                           "The vault may be under active attack or credentials are incorrect."
+            "description": f"{total_fails} failed login attempt(s) with zero successful logins."
         })
 
     report_date  = datetime.now(TZ).strftime("%B %d, %Y")
@@ -1192,6 +1336,8 @@ def report_pdf():
         events=events,
         stats=stats,
         event_breakdown=event_breakdown,
+        obj_breakdown=obj_breakdown,
+        dev_breakdown=dev_breakdown,
         top_ips=top_ips,
         suspicious=suspicious,
         report_date=report_date,
@@ -1220,7 +1366,7 @@ if __name__ == "__main__":
     init_db()
     init_auth_db()
     threading.Thread(target=watch_docker_logs, daemon=True).start()
-    threading.Thread(target=poll_vw_db, daemon=True).start()
+    threading.Thread(target=poll_vw_db,        daemon=True).start()
     print("[dashboard] Starting on http://0.0.0.0:5000/monitor/", flush=True)
     from werkzeug.serving import run_simple
     run_simple('0.0.0.0', 5000, application, use_reloader=False, threaded=True)

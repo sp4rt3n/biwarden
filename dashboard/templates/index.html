@@ -297,6 +297,23 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
 .filter-clear.hidden{display:none}
 .filter-label{font-size:11px;color:var(--dim);white-space:nowrap}
 
+/* ─── DEVICE / OBJECT CHIPS ─── */
+.device-chip{
+  display:inline-block;font-size:11px;font-weight:500;
+  background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.2);
+  color:#a5b4fc;border-radius:6px;padding:2px 7px;white-space:nowrap;
+}
+.item-badge{
+  display:inline-block;font-size:11px;font-weight:600;
+  background:rgba(20,184,166,.12);border:1px solid rgba(20,184,166,.2);
+  color:#5eead4;border-radius:6px;padding:2px 7px;margin-right:3px;
+}
+.uuid-chip{
+  font-family:'SF Mono','Fira Code',monospace;font-size:10px;
+  color:var(--dim);background:rgba(255,255,255,.04);
+  border-radius:4px;padding:1px 5px;cursor:default;
+}
+
 /* ─── NEW ROW FLASH ─── */
 .new-row td{animation:rowflash .8s ease}
 @keyframes rowflash{0%{background:rgba(249,115,22,.12)}100%{background:transparent}}
@@ -455,12 +472,12 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
       <div class="stat-card c-orange">
         <div class="stat-icon">
           <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/>
           </svg>
         </div>
-        <div class="stat-label">Total Events Today</div>
-        <div class="stat-value" id="stat-total">—</div>
-        <div class="stat-sub">All activity today</div>
+        <div class="stat-label">Vault Changes</div>
+        <div class="stat-value" id="stat-changes">—</div>
+        <div class="stat-sub">Items &amp; collections modified today</div>
       </div>
     </div>
 
@@ -515,6 +532,14 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
           <option value="">All Event Types</option>
         </select>
 
+        <select class="filter-select" id="f-device" title="Device / client">
+          <option value="">All Devices</option>
+        </select>
+
+        <select class="filter-select" id="f-item-type" title="Object type">
+          <option value="">All Object Types</option>
+        </select>
+
         <button class="filter-clear hidden" id="f-clear" onclick="clearFilters()">
           ✕ Clear Filters
         </button>
@@ -529,7 +554,8 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
               <th>Category</th>
               <th>User</th>
               <th>Target</th>
-              <th>Email</th>
+              <th>Device</th>
+              <th>Object</th>
               <th>IP Address</th>
               <th>Site</th>
               <th>Source</th>
@@ -537,7 +563,7 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
           </thead>
           <tbody id="event-body">
             <tr>
-              <td colspan="9" class="empty">
+              <td colspan="10" class="empty">
                 <svg width="40" height="40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"
                     d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
@@ -568,12 +594,14 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
   // ── Filter state ──────────────────────────────────────────────
   function getFilters() {
     return {
-      time:   document.getElementById('f-time').value,
-      email:  document.getElementById('f-email').value,
-      site:   document.getElementById('f-site').value,
-      source: document.getElementById('f-source').value,
-      category: document.getElementById('f-category').value,
-      event: document.getElementById('f-event').value,
+      time:      document.getElementById('f-time').value,
+      email:     document.getElementById('f-email').value,
+      site:      document.getElementById('f-site').value,
+      source:    document.getElementById('f-source').value,
+      category:  document.getElementById('f-category').value,
+      event:     document.getElementById('f-event').value,
+      device:    document.getElementById('f-device').value,
+      item_type: document.getElementById('f-item-type').value,
     };
   }
 
@@ -586,11 +614,13 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
     } else if (f.time && f.time !== 'all') {
       p.set('time', f.time);
     }
-    if (f.email)  p.set('email',  f.email);
-    if (f.site)   p.set('site',   f.site);
-    if (f.source) p.set('source', f.source);
-    if (f.category) p.set('category', f.category);
-    if (f.event) p.set('event', f.event);
+    if (f.email)     p.set('email',     f.email);
+    if (f.site)      p.set('site',      f.site);
+    if (f.source)    p.set('source',    f.source);
+    if (f.category)  p.set('category',  f.category);
+    if (f.event)     p.set('event',     f.event);
+    if (f.device)    p.set('device',    f.device);
+    if (f.item_type) p.set('item_type', f.item_type);
     if (extra) Object.entries(extra).forEach(([k,v]) => p.set(k, v));
     return p.toString() ? '?' + p.toString() : '';
   }
@@ -598,15 +628,15 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
   function isFiltered() {
     const f = getFilters();
     const dateOk = f.time === 'date' ? !!document.getElementById('f-date').value : true;
-    return (f.time !== 'all' && dateOk) || f.email || f.site || f.source || f.category || f.event;
+    return (f.time !== 'all' && dateOk) || f.email || f.site || f.source ||
+           f.category || f.event || f.device || f.item_type;
   }
 
   function updateClearBtn() {
     const btn = document.getElementById('f-clear');
     if (isFiltered()) btn.classList.remove('hidden');
     else              btn.classList.add('hidden');
-    // Highlight active filter selects
-    ['f-time','f-email','f-site','f-source','f-category','f-event'].forEach(id => {
+    ['f-time','f-email','f-site','f-source','f-category','f-event','f-device','f-item-type'].forEach(id => {
       const el = document.getElementById(id);
       const active = el.value && el.value !== 'all';
       el.classList.toggle('filter-active', active);
@@ -614,15 +644,17 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
   }
 
   function clearFilters() {
-    document.getElementById('f-time').value   = 'all';
-    document.getElementById('f-date').value   = '';
+    document.getElementById('f-time').value      = 'all';
+    document.getElementById('f-date').value      = '';
     document.getElementById('f-date').style.display = 'none';
-    document.getElementById('f-user').value   = '';
-    document.getElementById('f-email').value  = '';
-    document.getElementById('f-site').value   = '';
-    document.getElementById('f-source').value = '';
-    document.getElementById('f-category').value = '';
-    document.getElementById('f-event').value = '';
+    document.getElementById('f-user').value      = '';
+    document.getElementById('f-email').value     = '';
+    document.getElementById('f-site').value      = '';
+    document.getElementById('f-source').value    = '';
+    document.getElementById('f-category').value  = '';
+    document.getElementById('f-event').value     = '';
+    document.getElementById('f-device').value    = '';
+    document.getElementById('f-item-type').value = '';
     updateClearBtn();
     reloadFiltered();
   }
@@ -654,7 +686,7 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
     updateClearBtn();
     reloadFiltered();
   });
-  ['f-email','f-site','f-source','f-category','f-event'].forEach(id => {
+  ['f-email','f-site','f-source','f-category','f-event','f-device','f-item-type'].forEach(id => {
     document.getElementById(id).addEventListener('change', () => {
       if (id === 'f-email') document.getElementById('f-user').value = document.getElementById('f-email').value;
       updateClearBtn();
@@ -665,43 +697,47 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
   // ── Load filter options ───────────────────────────────────────
   function loadFilterOptions() {
     fetch(URL_FILTERS).then(r => r.json()).then(data => {
-      const userSel  = document.getElementById('f-user');
-      const emailSel = document.getElementById('f-email');
-      const siteSel  = document.getElementById('f-site');
+      const userSel     = document.getElementById('f-user');
+      const emailSel    = document.getElementById('f-email');
+      const siteSel     = document.getElementById('f-site');
       const categorySel = document.getElementById('f-category');
-      const eventSel = document.getElementById('f-event');
+      const eventSel    = document.getElementById('f-event');
+      const deviceSel   = document.getElementById('f-device');
+      const itemSel     = document.getElementById('f-item-type');
 
-      // Options are refreshed every 30 seconds. Rebuild each select rather
-      // than appending, otherwise each refresh duplicates every option.
+      // Snapshot current selections before rebuilding
       const selected = {
-        user: userSel.value,
-        email: emailSel.value,
-        site: siteSel.value,
-        category: categorySel.value,
-        event: eventSel.value,
+        user:      userSel.value,
+        email:     emailSel.value,
+        site:      siteSel.value,
+        category:  categorySel.value,
+        event:     eventSel.value,
+        device:    deviceSel.value,
+        item_type: itemSel.value,
       };
+
       userSel.replaceChildren(new Option('All Users', ''));
       emailSel.replaceChildren(new Option('All Emails', ''));
       siteSel.replaceChildren(new Option('All Sites', ''));
       categorySel.replaceChildren(new Option('All Categories', ''));
       eventSel.replaceChildren(new Option('All Event Types', ''));
+      deviceSel.replaceChildren(new Option('All Devices', ''));
+      itemSel.replaceChildren(new Option('All Object Types', ''));
 
-      // Users (name shown, email as value for both dropdowns)
+      // Users
       const seenEmails = new Set();
       data.users.forEach(u => {
         if (!u.email || seenEmails.has(u.email)) return;
         seenEmails.add(u.email);
-        const opt1 = new Option(u.name + (u.email ? ' <' + u.email + '>' : ''), u.email);
-        userSel.appendChild(opt1);
-        const opt2 = new Option(u.email, u.email);
-        emailSel.appendChild(opt2);
+        userSel.appendChild(new Option(u.name + (u.email ? ' <' + u.email + '>' : ''), u.email));
+        emailSel.appendChild(new Option(u.email, u.email));
       });
 
-      // Sites
-      [...new Set(data.sites)].forEach(s => {
-        siteSel.appendChild(new Option(s, s));
-      });
+      // Sites, categories
+      [...new Set(data.sites)].forEach(s => siteSel.appendChild(new Option(s, s)));
       [...new Set(data.categories)].forEach(c => categorySel.appendChild(new Option(c, c)));
+
+      // Event types
       const seenEvents = new Set();
       data.event_types.forEach(e => {
         if (seenEvents.has(e.code)) return;
@@ -709,21 +745,30 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
         eventSel.appendChild(new Option(e.label + ' (' + e.code + ')', e.code));
       });
 
-      userSel.value = selected.user;
-      emailSel.value = selected.email;
-      siteSel.value = selected.site;
+      // Devices
+      (data.device_types || []).forEach(d => deviceSel.appendChild(new Option(d, d)));
+
+      // Object types
+      (data.item_types || []).forEach(t => itemSel.appendChild(new Option(t, t)));
+
+      // Restore selections
+      userSel.value     = selected.user;
+      emailSel.value    = selected.email;
+      siteSel.value     = selected.site;
       categorySel.value = selected.category;
-      eventSel.value = selected.event;
+      eventSel.value    = selected.event;
+      deviceSel.value   = selected.device;
+      itemSel.value     = selected.item_type;
     }).catch(() => {});
   }
 
   // ── Stats ─────────────────────────────────────────────────────
   function loadStats() {
     fetch(URL_STATS).then(r => r.json()).then(d => {
-      document.getElementById('stat-logins').textContent = d.logins_today;
-      document.getElementById('stat-failed').textContent = d.failed_today;
-      document.getElementById('stat-copies').textContent = d.copies_today;
-      document.getElementById('stat-total').textContent  = d.total_events;
+      document.getElementById('stat-logins').textContent  = d.logins_today;
+      document.getElementById('stat-failed').textContent  = d.failed_today;
+      document.getElementById('stat-copies').textContent  = d.copies_today;
+      document.getElementById('stat-changes').textContent = d.vault_changes_today;
       document.getElementById('last-updated').textContent =
         'Updated ' + new Date().toLocaleTimeString();
     });
@@ -735,29 +780,46 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
   }
 
   function buildRow(ev, flash) {
-    const tr    = document.createElement('tr');
+    const tr = document.createElement('tr');
     if (flash) tr.classList.add('new-row');
-    const user  = esc(ev.user_name  || '—');
-    const email = esc(ev.user_email || '—');
+
+    const user   = esc(ev.user_name  || '—');
+    const email  = esc(ev.user_email || '—');
     const target = esc(ev.target_name || ev.target_email || '—');
-    const ip    = ev.ip_address
-      ? `<span class="ip-chip">${esc(ev.ip_address)}</span>`
-      : '—';
-    const site  = ev.site
+
+    const ip = ev.ip_address
+      ? `<span class="ip-chip">${esc(ev.ip_address)}</span>` : '—';
+
+    const site = ev.site
       ? `<a href="https://${esc(ev.site)}" target="_blank" class="site-link">${esc(ev.site)}</a>`
       : '—';
-    const src   = ev.source === 'api'
+
+    const src = ev.source === 'api'
       ? '<span class="source-api">API</span>'
       : ev.source === 'monitor'
       ? '<span class="source-log">Alert</span>'
       : '<span class="source-log">Log</span>';
+
+    // Device chip
+    const device = ev.device_type
+      ? `<span class="device-chip">${esc(ev.device_type)}</span>` : '—';
+
+    // Object: type badge + first 8 chars of UUID as a tooltip chip
+    let obj = '—';
+    if (ev.item_type) {
+      const uuid8 = ev.item_uuid ? ev.item_uuid.slice(0, 8) : '';
+      obj = `<span class="item-badge">${esc(ev.item_type)}</span>` +
+            (uuid8 ? `<span class="uuid-chip" title="${esc(ev.item_uuid || '')}">${esc(uuid8)}…</span>` : '');
+    }
+
     tr.innerHTML = `
       <td style="color:var(--muted);font-size:12px">${esc(ev.timestamp)}</td>
       <td><span class="badge ${esc(ev.badge)}">${esc(ev.event_type)}</span></td>
       <td style="color:var(--muted)">${esc(ev.category || 'Other')}</td>
       <td style="font-weight:500">${user}</td>
-      <td>${target}</td>
-      <td style="color:var(--muted)">${email}</td>
+      <td style="color:var(--muted)">${target}</td>
+      <td>${device}</td>
+      <td>${obj}</td>
       <td>${ip}</td>
       <td>${site}</td>
       <td>${src}</td>`;
@@ -765,7 +827,7 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
   }
 
   function showEmpty(msg) {
-    tbody.innerHTML = `<tr><td colspan="9" class="empty">
+    tbody.innerHTML = `<tr><td colspan="10" class="empty">
       <svg width="40" height="40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"
           d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
@@ -822,21 +884,8 @@ tbody tr:hover td{background:rgba(255,255,255,.04)}
   // ── PDF button — always carries current filters ───────────────
   const PDF_BASE = "{{ url_for('report_pdf') }}";
   function updatePdfBtn() {
-    const p = new URLSearchParams();
-    const f = getFilters();
-    if (f.time === 'date') {
-      const d = document.getElementById('f-date').value;
-      if (d) p.set('time', 'date:' + d);
-    } else if (f.time && f.time !== 'all') {
-      p.set('time', f.time);
-    }
-    if (f.email)  p.set('email',  f.email);
-    if (f.site)   p.set('site',   f.site);
-    if (f.source) p.set('source', f.source);
-    if (f.category) p.set('category', f.category);
-    if (f.event) p.set('event', f.event);
-    const qs = p.toString();
-    document.getElementById('pdf-btn').href = PDF_BASE + (qs ? '?' + qs : '');
+    // buildQuery() already encodes all active filters
+    document.getElementById('pdf-btn').href = PDF_BASE + buildQuery();
   }
 
   // Keep PDF URL in sync whenever any filter changes
